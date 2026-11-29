@@ -39,7 +39,7 @@ object OpenFoodFacts {
     private const val BASE = "https://world.openfoodfacts.org"
     private const val USER_AGENT = "TarangElite/4.2 (personal Android app)"
     private const val FIELDS =
-        "code,product_name,product_name_en,generic_name,brands,serving_quantity,serving_size,nutriments"
+        "code,product_name,product_name_en,generic_name,brands,serving_quantity,serving_size,product_quantity,quantity,nutriments"
 
     suspend fun lookup(barcode: String): LookupResult = withContext(Dispatchers.IO) {
         try {
@@ -119,6 +119,17 @@ object OpenFoodFacts {
             v("vitamin-d_100g")?.let { put(Nutrient.VIT_D, it * 1_000_000) }
         }
         val serving = p.optDouble("serving_quantity", Double.NaN).takeIf { !it.isNaN() && it > 0 }
+        // Pack size (e.g. a 415 g tin) so half or a quarter of the pack is one tap.
+        val pack = p.optDouble("product_quantity", Double.NaN).takeIf { !it.isNaN() && it in 5.0..5000.0 }
+        val packLabel = p.optString("quantity").trim().ifBlank { null }
+        val portions = buildList {
+            serving?.let { add("1 serving" to it) }
+            pack?.let {
+                add("¼ pack" to it / 4)
+                add("½ pack" to it / 2)
+                add("Whole pack" + (packLabel?.let { l -> " ($l)" } ?: "") to it)
+            }
+        }.distinctBy { it.second }
         return FoodProduct(
             barcode = barcode,
             name = name,
@@ -127,6 +138,7 @@ object OpenFoodFacts {
             servingLabel = p.optString("serving_size").trim().ifBlank { null },
             per100 = per100,
             source = "Open Food Facts",
+            portions = portions,
         )
     }
 }
