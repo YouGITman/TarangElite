@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -16,8 +18,11 @@ import androidx.room.RoomDatabase
         BodyMetricEntity::class,
         DailyHealthEntity::class,
         SyncedActivityEntity::class,
+        WorkoutEntity::class,
+        ExerciseEntity::class,
+        ScheduleDayEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,11 +34,59 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badFoodDao(): BadFoodDao
     abstract fun bodyMetricDao(): BodyMetricDao
     abstract fun healthDao(): HealthDao
+    abstract fun programmeDao(): ProgrammeDao
 
     companion object {
+        /**
+         * v1 → v2: adds the editable programme tables, rebuilds the Garmin activity cache
+         * (it is re-synced from Health Connect, and the rebuild clears stored duplicates),
+         * and removes duplicate workout logs. Check-ins, body readings, water, meditation,
+         * food logs and workout history are all kept.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `synced_activities`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `synced_activities` (" +
+                        "`uid` TEXT NOT NULL, `title` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                        "`startMillis` INTEGER NOT NULL, `endMillis` INTEGER NOT NULL, " +
+                        "`durationMinutes` INTEGER NOT NULL, `dataOrigin` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`uid`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `workouts` (" +
+                        "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `place` TEXT NOT NULL, " +
+                        "`duration` TEXT NOT NULL, `intensity` TEXT NOT NULL, `goal` TEXT NOT NULL, " +
+                        "`sortOrder` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `exercises` (" +
+                        "`id` TEXT NOT NULL, `workoutId` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, `sets` INTEGER NOT NULL, `reps` TEXT NOT NULL, " +
+                        "`equipment` TEXT NOT NULL, `notes` TEXT NOT NULL, `altName` TEXT NOT NULL, " +
+                        "`altReps` TEXT NOT NULL, `altNotes` TEXT NOT NULL, `howTo` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `schedule_days` (" +
+                        "`dayOfWeek` INTEGER NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`duration` TEXT NOT NULL, `intensity` TEXT NOT NULL, " +
+                        "`homeWorkoutId` TEXT, `gymWorkoutId` TEXT, " +
+                        "`preferredPlace` TEXT NOT NULL, `priority` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`dayOfWeek`))"
+                )
+                db.execSQL(
+                    "DELETE FROM `workout_logs` WHERE `id` NOT IN " +
+                        "(SELECT MAX(`id`) FROM `workout_logs` GROUP BY `date`, `workoutName`)"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tarang_elite.db")
-                .fallbackToDestructiveMigration()
+                .addMigrations(MIGRATION_1_2)
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }
 }

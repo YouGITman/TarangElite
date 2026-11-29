@@ -156,27 +156,30 @@ class HealthConnectManager(private val context: Context) {
         )
     }
 
-    suspend fun readActivities(days: Int): List<SyncedActivityEntity> {
-        val end = Instant.now()
-        val start = LocalDate.now().minusDays(days.toLong()).startInstant()
-        return try {
-            client.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
-                )
-            ).records.map { record ->
-                SyncedActivityEntity(
-                    uid = record.metadata.id,
-                    title = record.title ?: exerciseTypeName(record.exerciseType),
-                    type = exerciseTypeName(record.exerciseType),
-                    startMillis = record.startTime.toEpochMilli(),
-                    durationMinutes = Duration.between(record.startTime, record.endTime).toMinutes().toInt(),
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
+    /**
+     * Reads exercise sessions from [since] until now. Returns null when Health Connect
+     * can't be read, so the caller never wipes its cache on a failed sync.
+     */
+    suspend fun readActivities(since: Instant): List<SyncedActivityEntity>? = try {
+        client.readRecords(
+            ReadRecordsRequest(
+                recordType = ExerciseSessionRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(since, Instant.now()),
+            )
+        ).records.map { record ->
+            val type = exerciseTypeName(record.exerciseType)
+            SyncedActivityEntity(
+                uid = record.metadata.id,
+                title = record.title?.takeIf { it.isNotBlank() } ?: type,
+                type = type,
+                startMillis = record.startTime.toEpochMilli(),
+                endMillis = record.endTime.toEpochMilli(),
+                durationMinutes = Duration.between(record.startTime, record.endTime).toMinutes().toInt(),
+                dataOrigin = record.metadata.dataOrigin.packageName,
+            )
         }
+    } catch (e: Exception) {
+        null
     }
 
     private fun exerciseTypeName(type: Int): String = when (type) {
@@ -193,6 +196,9 @@ class HealthConnectManager(private val context: Context) {
         ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "Elliptical"
         ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "Rowing"
         ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "Pilates"
+        ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "Strength"
+        ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "Strength"
+        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE -> "Stairs"
         else -> "Workout"
     }
 }

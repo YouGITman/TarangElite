@@ -12,9 +12,21 @@ import com.tarang.elite.data.db.WaterDayEntity
 import com.tarang.elite.data.db.WorkoutLogEntity
 import com.tarang.elite.data.health.HcStatus
 import com.tarang.elite.data.health.HealthConnectManager
+import androidx.room.withTransaction
+import com.tarang.elite.data.content.ProgrammeSeed
+import com.tarang.elite.data.db.ExerciseEntity
+import com.tarang.elite.data.db.ScheduleDayEntity
+import com.tarang.elite.data.db.WorkoutEntity
+import com.tarang.elite.data.db.WorkoutWithExercises
+import com.tarang.elite.data.db.orderedExercises
+import com.tarang.elite.domain.ActivityDedupe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
 import java.time.format.DateTimeFormatter
 
 class TrackingRepository(private val db: AppDatabase) {
@@ -65,7 +77,9 @@ class TrackingRepository(private val db: AppDatabase) {
     // ---- Workout logs ----
     fun workoutLogs(): Flow<List<WorkoutLogEntity>> = db.workoutLogDao().all()
     fun workoutDates(): Flow<List<String>> = db.workoutLogDao().allDates()
-    suspend fun logWorkout(date: String, dayLabel: String, name: String, completed: Int, total: Int) {
+    /** One log per workout per day — logging again replaces the earlier entry. */
+    suspend fun logWorkout(date: String, dayLabel: String, name: String, completed: Int, total: Int) = db.withTransaction {
+        db.workoutLogDao().deleteFor(date, name)
         db.workoutLogDao().insert(
             WorkoutLogEntity(
                 date = date,
@@ -108,7 +122,21 @@ class HealthRepository(
 ) {
     fun day(date: String): Flow<DailyHealthEntity?> = db.healthDao().byDate(date)
     fun lastDays(n: Int): Flow<List<DailyHealthEntity>> = db.healthDao().recent(n)
-    fun recentActivities(): Flow<List<SyncedActivityEntity>> = db.healthDao().recentActivities()
+
+    /** Garmin sessions with cross-app duplicates removed. */
+    fun recentActivities(): Flow<List<SyncedActivityEntity>> =
+        db.healthDao().recentActivities().map { ActivityDedupe.dedupe(it) }
+
+    fun activitiesOn(date: LocalDate): Flow<List<SyncedActivityEntity>> {
+        val start = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return db.healthDao().activitiesSince(start)
+            .map { list -> ActivityDedupe.dedupe(list.filter { it.startMillis < end }) }
+    }
+
+    fun activityDates(): Flow<List<String>> = db.healthDao().activityStarts().map { starts ->
+        starts.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toString() }.distinct()
+    }
 
     fun status(): HcStatus = hc.status()
     suspend fun hasPermissions(): Boolean = hc.hasRequiredPermissions()
@@ -119,8 +147,14 @@ class HealthRepository(
         if (!hc.hasRequiredPermissions()) return
         val daily = hc.readDailySummaries(days)
         if (daily.isNotEmpty()) db.healthDao().upsertDays(daily)
-        val activities = hc.readActivities(days)
-        if (activities.isNotEmpty()) db.healthDao().upsertActivities(activities)
+
+        // Replace the whole window so stale and duplicate sessions don't linger.
+        val since = LocalDate.now().minusDays(days.toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val activities = hc.readActivities(since) ?: return
+        db.withTransaction {
+            db.healthDao().deleteActivitiesSince(since.toEpochMilli())
+            db.healthDao().upsertActivities(ActivityDedupe.dedupe(activities))
+        }
     }
 
     suspend fun safeSync() {
@@ -128,5 +162,62 @@ class HealthRepository(
             syncNow()
         } catch (_: Exception) {
         }
+    }
+}
+
+/** The editable weekly plan and workout library. */
+class ProgrammeRepository(private val db: AppDatabase) {
+
+    private val dao get() = db.programmeDao()
+
+    fun schedule(): Flow<List<ScheduleDayEntity>> = dao.schedule()
+    fun workouts(): Flow<List<WorkoutWithExercises>> = dao.workouts()
+    fun workout(id: String): Flow<WorkoutWithExercises?> = dao.workout(id)
+    suspend fun workoutOnce(id: String): WorkoutWithExercises? = dao.workoutOnce(id)
+
+    /** Writes the starting programme the first time v4 runs (fresh install or upgrade). */
+    suspend fun ensureSeeded() {
+        if (dao.scheduleCount() > 0) return
+        db.withTransaction {
+            if (dao.scheduleCount() > 0) return@withTransaction
+            dao.upsertWorkouts(ProgrammeSeed.workoutEntities(System.currentTimeMillis()))
+            dao.upsertExercises(ProgrammeSeed.exerciseEntities())
+            dao.upsertDays(ProgrammeSeed.schedule())
+        }
+    }
+
+    suspend fun saveDay(day: ScheduleDayEntity) = dao.upsertDay(day)
+
+    suspend fun nextSortOrder(): Int = dao.maxSortOrder() + 1
+
+    /** Saves a workout and replaces its exercise list in one go. */
+    suspend fun saveWorkout(workout: WorkoutEntity, exercises: List<ExerciseEntity>) = db.withTransaction {
+        dao.upsertWorkout(workout.copy(updatedAt = System.currentTimeMillis()))
+        dao.deleteExercisesFor(workout.id)
+        dao.upsertExercises(exercises.mapIndexed { i, e -> e.copy(workoutId = workout.id, position = i) })
+    }
+
+    suspend fun deleteWorkout(id: String) = db.withTransaction {
+        dao.clearHomeRefs(id)
+        dao.clearGymRefs(id)
+        dao.deleteExercisesFor(id)
+        dao.deleteWorkout(id)
+    }
+
+    /** Copies a workout (e.g. to make a Home version of a Gym session). Returns the new id. */
+    suspend fun duplicateWorkout(id: String): String? {
+        val source = dao.workoutOnce(id) ?: return null
+        val newId = newId()
+        val copy = source.workout.copy(
+            id = newId,
+            name = "${source.workout.name} (copy)",
+            sortOrder = nextSortOrder(),
+        )
+        saveWorkout(copy, source.orderedExercises().map { it.copy(id = newId()) })
+        return newId
+    }
+
+    companion object {
+        fun newId(): String = UUID.randomUUID().toString()
     }
 }

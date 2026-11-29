@@ -1,10 +1,9 @@
 package com.tarang.elite.ui.today
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,14 +15,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -33,28 +38,42 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tarang.elite.TarangApp
 import com.tarang.elite.data.content.DayKind
-import com.tarang.elite.data.content.WorkoutLibrary
+import com.tarang.elite.data.content.Place
+import com.tarang.elite.data.content.dayKind
+import com.tarang.elite.data.content.place
+import com.tarang.elite.data.db.SyncedActivityEntity
+import com.tarang.elite.data.db.WorkoutWithExercises
+import com.tarang.elite.data.db.orderedExercises
 import com.tarang.elite.data.health.HcStatus
+import com.tarang.elite.ui.components.BrandToggle
+import com.tarang.elite.ui.components.IconTile
 import com.tarang.elite.ui.components.ProgressRing
 import com.tarang.elite.ui.components.SectionCard
+import com.tarang.elite.ui.components.SectionLabel
 import com.tarang.elite.ui.components.StatChip
 import com.tarang.elite.ui.components.appViewModel
+import com.tarang.elite.ui.components.kindColor
+import com.tarang.elite.ui.components.kindIcon
+import com.tarang.elite.ui.components.placeColor
 import com.tarang.elite.ui.components.pulse
 import com.tarang.elite.ui.components.scoreColor
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
 import com.tarang.elite.ui.theme.Rose
 import com.tarang.elite.ui.theme.Violet
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -62,9 +81,10 @@ import java.util.Locale
 fun TodayScreen(
     onOpenWorkout: (String) -> Unit,
     onOpenBreathing: () -> Unit,
+    onOpenPlan: () -> Unit,
 ) {
     val viewModel = appViewModel { app: TarangApp ->
-        TodayViewModel(app.container.tracking, app.container.healthRepo)
+        TodayViewModel(app.container.tracking, app.container.healthRepo, app.container.programme)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hcState by viewModel.hcState.collectAsStateWithLifecycle()
@@ -77,24 +97,23 @@ fun TodayScreen(
     if (showCheckIn) {
         CheckInSheet(
             onDismiss = { showCheckIn = false },
-            onSave = { mood, energy, stress, note ->
-                viewModel.saveCheckIn(mood, energy, stress, note)
-            },
+            onSave = { mood, energy, stress, note -> viewModel.saveCheckIn(mood, energy, stress, note) },
         )
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state) }
+        item { RecoveryCard(state, onCheckIn = { showCheckIn = true }) }
         item {
-            RecoveryCard(
+            SessionCard(
                 state = state,
-                onCheckIn = { showCheckIn = true },
+                onOpenWorkout = onOpenWorkout,
+                onMarkAttended = { state.session?.day?.let(viewModel::markClassAttended) },
+                onOpenPlan = onOpenPlan,
             )
         }
         item {
@@ -102,16 +121,10 @@ fun TodayScreen(
                 state = state,
                 hcState = hcState,
                 onConnect = { permissionLauncher.launch(viewModel.permissionsToRequest()) },
-                onSync = { viewModel.syncNow() },
+                onSync = viewModel::syncNow,
             )
         }
-        item {
-            SessionCard(
-                state = state,
-                onOpenWorkout = onOpenWorkout,
-                onMarkAttended = { viewModel.markClassAttended(state.plan) },
-            )
-        }
+        item { SectionLabel("Daily habits") }
         item { WaterCard(state.waterMl, onAdd = viewModel::addWater) }
         item {
             MeditationRow(
@@ -122,7 +135,9 @@ fun TodayScreen(
                 onBreathe = onOpenBreathing,
             )
         }
-        item { FireCard(state.fireMessage) }
+        if (state.fireMessage.isNotBlank()) {
+            item { FireCard(state.fireMessage) }
+        }
     }
 }
 
@@ -135,41 +150,32 @@ private fun Header(state: TodayUiState) {
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    val dateText = state.date.format(
-        DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK),
-    )
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("$greeting, Tarang", style = MaterialTheme.typography.headlineMedium)
             Text(
-                dateText,
-                style = MaterialTheme.typography.bodyMedium,
+                state.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)).uppercase(Locale.UK),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text("$greeting, Tarang", style = MaterialTheme.typography.headlineMedium)
         }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-        ) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Rounded.LocalFireDepartment,
-                    contentDescription = "Streak",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .size(22.dp)
-                        .pulse(),
+                        .size(20.dp)
+                        .then(if (state.streak.activeToday) Modifier else Modifier.pulse()),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "${state.streak.count}",
-                    style = MaterialTheme.typography.titleMedium,
+                    "${state.streak.count} day${if (state.streak.count == 1) "" else "s"}",
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -180,46 +186,34 @@ private fun Header(state: TodayUiState) {
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun RecoveryCard(
-    state: TodayUiState,
-    onCheckIn: () -> Unit,
-) {
+private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit) {
     SectionCard {
         val recovery = state.recovery
         if (recovery == null) {
-            // Locked until check-in — the daily hook.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProgressRing(
-                    progress = 0f,
-                    modifier = Modifier.size(120.dp),
-                    stroke = 12.dp,
-                ) {
+                ProgressRing(progress = 0f, modifier = Modifier.size(104.dp), stroke = 10.dp) {
                     Icon(
                         Icons.Rounded.Lock,
                         contentDescription = "Locked",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Recovery Score", style = MaterialTheme.typography.titleMedium)
+                    Text("Recovery score", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Check in to reveal how hard to push today.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        "A ten-second check-in tells you how hard to push today.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = onCheckIn) { Text("Morning check-in") }
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = onCheckIn) { Text("Check in") }
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProgressRing(
-                    progress = recovery.score / 100f,
-                    modifier = Modifier.size(132.dp),
-                    stroke = 13.dp,
-                ) {
+                ProgressRing(progress = recovery.score / 100f, modifier = Modifier.size(116.dp), stroke = 11.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             "${recovery.score}",
@@ -235,8 +229,8 @@ private fun RecoveryCard(
                 }
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Recovery Score", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Text("Recovery score", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         recovery.advice,
                         style = MaterialTheme.typography.bodyMedium,
@@ -245,25 +239,23 @@ private fun RecoveryCard(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 recovery.components.forEach { c ->
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
                     ) {
                         Column(
-                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            Modifier.padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                "${c.score}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = scoreColor(c.score / 100f),
-                            )
+                            Text("${c.score}", style = MaterialTheme.typography.titleSmall, color = scoreColor(c.score / 100f))
                             Text(
                                 c.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -273,11 +265,191 @@ private fun RecoveryCard(
             if (debt != null && debt > 30) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "😴 Sleep debt this week: ${debt / 60}h ${debt % 60}m — an earlier night repays it fastest.",
+                    "Sleep debt this week: ${debt / 60}h ${debt % 60}m. An earlier night repays it fastest.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Violet,
                 )
             }
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------- */
+
+@Composable
+private fun SessionCard(
+    state: TodayUiState,
+    onOpenWorkout: (String) -> Unit,
+    onMarkAttended: () -> Unit,
+    onOpenPlan: () -> Unit,
+) {
+    val session = state.session
+    if (session == null) {
+        if (state.loaded) {
+            SectionCard(title = "Today's session") {
+                Text("Setting up your plan…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        return
+    }
+    val day = session.day
+    val kind = day.dayKind
+    val accent = kindColor(kind)
+
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(kindIcon(kind), accent)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "TODAY · ${kind.label.uppercase(Locale.UK)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent,
+                )
+                Text(day.title, style = MaterialTheme.typography.titleLarge)
+                if (kind != DayKind.REST) {
+                    Text(
+                        "${day.duration} · ${day.intensity}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (day.priority) {
+                Icon(Icons.Rounded.Star, contentDescription = "Priority", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        when (kind) {
+            DayKind.WORKOUT -> WorkoutChoice(session, state.loggedToday, onOpenWorkout, onOpenPlan)
+            DayKind.CLASS -> {
+                Spacer(Modifier.height(14.dp))
+                if (day.title in state.loggedToday) {
+                    DoneLine("Attended. Consistency compounds.")
+                } else {
+                    Button(onClick = onMarkAttended, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                        Text(if (state.garminToday.isNotEmpty()) "Garmin saw it — mark attended" else "Mark attended")
+                    }
+                }
+            }
+            DayKind.REST -> {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Recovery is where growth happens. Walk, stretch, hydrate and get to bed on time.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (state.garminToday.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            state.garminToday.forEach { GarminLine(it) }
+        }
+    }
+}
+
+@Composable
+private fun WorkoutChoice(
+    session: TodaySession,
+    loggedToday: Set<String>,
+    onOpenWorkout: (String) -> Unit,
+    onOpenPlan: () -> Unit,
+) {
+    val day = session.day
+    val available = buildList {
+        if (session.home != null) add(Place.HOME)
+        if (session.gym != null) add(Place.GYM)
+    }
+    if (available.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "No workout linked to this day yet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpenPlan) { Text("Choose one in Train") }
+        return
+    }
+
+    val defaultPlace = if (day.place in available) day.place else available.first()
+    var chosen by rememberSaveable(day.dayOfWeek) { mutableStateOf(defaultPlace.name) }
+    val place = Place.of(chosen).takeIf { it in available } ?: defaultPlace
+    val workout: WorkoutWithExercises = (if (place == Place.HOME) session.home else session.gym)!!
+
+    if (available.size > 1) {
+        Spacer(Modifier.height(14.dp))
+        BrandToggle(
+            options = available.map { it.label },
+            selectedIndex = available.indexOf(place),
+            onSelect = { chosen = available[it].name },
+        )
+    }
+
+    Spacer(Modifier.height(12.dp))
+    val exercises = workout.orderedExercises()
+    Text(workout.workout.name, style = MaterialTheme.typography.titleMedium, color = placeColor(place))
+    if (workout.workout.goal.isNotBlank()) {
+        Text(
+            workout.workout.goal,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "${exercises.size} exercises · " + exercises.take(3).joinToString(", ") { it.name } +
+            if (exercises.size > 3) "…" else "",
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Spacer(Modifier.height(14.dp))
+    val done = workout.workout.name in loggedToday
+    if (done) DoneLine("Session logged")
+    Button(
+        onClick = { onOpenWorkout(workout.workout.id) },
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+    ) {
+        Text(if (done) "Open session again" else "Start ${place.label.lowercase(Locale.UK)} session")
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun DoneLine(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Emerald, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = Emerald)
+    }
+}
+
+@Composable
+private fun GarminLine(activity: SyncedActivityEntity) {
+    val time = Instant.ofEpochMilli(activity.startMillis).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = Cyan.copy(alpha = 0.10f),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Watch, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Garmin · ${activity.title}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${activity.durationMinutes} min · $time",
+                style = MaterialTheme.typography.labelSmall,
+                color = Cyan,
+            )
         }
     }
 }
@@ -311,27 +483,34 @@ private fun GarminSection(
                 )
                 StatChip(
                     icon = Icons.Rounded.MonitorHeart,
-                    value = h?.restingHr?.let { "$it bpm" } ?: "—",
+                    value = h?.restingHr?.let { "$it" } ?: "—",
                     label = "Resting HR",
                     tint = Rose,
                     modifier = Modifier.weight(1f),
                 )
             }
-            TextButton(onClick = onSync, modifier = Modifier.align(Alignment.End)) {
-                Text("Sync Garmin data", color = Cyan, style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val synced = h?.syncedAt?.let {
+                    "Garmin synced " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
+                } ?: "Garmin via Health Connect"
+                Text(
+                    synced,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                TextButton(onClick = onSync, enabled = !hcState.syncing) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (hcState.syncing) "Syncing…" else "Sync", color = Cyan, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     } else if (hcState.checked) {
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(46.dp)
-                        .background(Cyan.copy(alpha = 0.15f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Watch, contentDescription = null, tint = Cyan)
-                }
+                IconTile(Icons.Rounded.Watch, Cyan)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Connect your Garmin", style = MaterialTheme.typography.titleMedium)
@@ -348,97 +527,7 @@ private fun GarminSection(
             }
             if (hcState.status == HcStatus.AVAILABLE) {
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                    Text("Grant access")
-                }
-            }
-        }
-    }
-}
-
-/* ---------------------------------------------------------------------- */
-
-@Composable
-private fun SessionCard(
-    state: TodayUiState,
-    onOpenWorkout: (String) -> Unit,
-    onMarkAttended: () -> Unit,
-) {
-    val plan = state.plan
-    val done = state.streak.workoutDoneToday
-    SectionCard(
-        title = "Today's session",
-        titleEmoji = plan.emoji,
-        accent = if (plan.priority) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurface,
-    ) {
-        Text(plan.title, style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "⏱️ ${plan.duration}   •   🔥 ${plan.intensity}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        when (plan.kind) {
-            DayKind.WORKOUT -> {
-                val key = plan.workoutKey
-                if (key != null) {
-                    val spec = WorkoutLibrary.byKey(key)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "🎯 ${spec.goal}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = { onOpenWorkout(key) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                    ) {
-                        Text(if (done) "Session logged ✓ — go again?" else "Start session")
-                    }
-                }
-            }
-            DayKind.CLASS -> {
-                Spacer(Modifier.height(14.dp))
-                if (done) {
-                    Text(
-                        "✓ Attended — consistency compounds.",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Emerald,
-                    )
-                } else {
-                    Button(
-                        onClick = onMarkAttended,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                    ) {
-                        Text("Mark attended")
-                    }
-                }
-            }
-            DayKind.REST -> {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Recovery is where growth happens. Your muscles are rebuilding.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        "Elite tip: hit 130 g protein, 3 L water and a proper night's sleep.",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Grant access") }
             }
         }
     }
@@ -448,47 +537,35 @@ private fun SessionCard(
 
 @Composable
 private fun WaterCard(waterMl: Int, onAdd: (Int) -> Unit) {
-    SectionCard(title = "Water", titleEmoji = "💧", accent = Cyan) {
+    SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(Icons.Rounded.WaterDrop, Cyan, size = 36)
+            Spacer(Modifier.width(12.dp))
+            Text("Water", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(
-                String.format(Locale.UK, "%.1f L", waterMl / 1000f),
-                style = MaterialTheme.typography.headlineSmall,
+                String.format(Locale.UK, "%.1f / 3.0 L", waterMl / 1000f),
+                style = MaterialTheme.typography.titleMedium,
                 color = Cyan,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "of 3.0 L",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        // Progress bar
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest,
-                    MaterialTheme.shapes.extraSmall,
-                ),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth((waterMl / 3000f).coerceIn(0f, 1f))
-                    .height(8.dp)
-                    .background(Cyan, MaterialTheme.shapes.extraSmall),
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LinearProgressIndicator(
+            progress = { (waterMl / 3000f).coerceIn(0f, 1f) },
+            color = Cyan,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(250, 500, 750).forEach { amount ->
-                OutlinedButton(
-                    onClick = { onAdd(amount) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("+$amount ml", color = Cyan)
+                OutlinedButton(onClick = { onAdd(amount) }, modifier = Modifier.weight(1f)) {
+                    Text("+$amount", color = Cyan)
                 }
+            }
+        }
+        if (waterMl > 0) {
+            TextButton(onClick = { onAdd(-250) }, modifier = Modifier.align(Alignment.End)) {
+                Text("Undo 250 ml", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -506,18 +583,16 @@ private fun MeditationRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MeditationTile("🌅", "Morning meditation", morningDone, onMorning, Modifier.weight(1f))
-            MeditationTile("🌙", "Evening meditation", eveningDone, onEvening, Modifier.weight(1f))
+            MeditationTile("Morning meditation", morningDone, onMorning, Modifier.weight(1f))
+            MeditationTile("Evening meditation", eveningDone, onEvening, Modifier.weight(1f))
         }
         Surface(
             onClick = onBreathe,
             shape = MaterialTheme.shapes.medium,
-            color = Violet.copy(alpha = 0.14f),
+            color = Violet.copy(alpha = 0.12f),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🌬️", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("4-7-8 breathing", style = MaterialTheme.typography.titleMedium, color = Violet)
                     Text(
@@ -526,20 +601,14 @@ private fun MeditationRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("→", style = MaterialTheme.typography.titleLarge, color = Violet)
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Violet)
             }
         }
     }
 }
 
 @Composable
-private fun MeditationTile(
-    emoji: String,
-    label: String,
-    done: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun MeditationTile(label: String, done: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onToggle,
         shape = MaterialTheme.shapes.medium,
@@ -547,14 +616,19 @@ private fun MeditationTile(
         modifier = modifier,
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text(emoji, style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(6.dp))
             Text(label, style = MaterialTheme.typography.titleSmall)
-            Text(
-                if (done) "✓ Completed" else "5–10 mins",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (done) Violet else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (done) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Violet, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    if (done) "Done" else "5–10 mins · tap when done",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (done) Violet else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -565,21 +639,13 @@ private fun MeditationTile(
 private fun FireCard(message: String) {
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text(
-                "🔥 TODAY'S FIRE",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Start,
-            )
+            Text("TODAY'S FIRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(6.dp))
+            Text(message, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

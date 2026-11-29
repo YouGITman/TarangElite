@@ -35,6 +35,10 @@ import com.tarang.elite.data.db.MeditationDayEntity
 import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.ui.components.ExpandableCard
 import com.tarang.elite.ui.components.SectionCard
+import com.tarang.elite.ui.components.ScreenHeader
+import com.tarang.elite.ui.components.SectionLabel
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Handshake
 import com.tarang.elite.ui.components.appViewModel
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
@@ -73,7 +77,7 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text("Mind", style = MaterialTheme.typography.headlineMedium) }
+        item { ScreenHeader("Mind", subtitle = "Calm the system, sharpen the focus") }
 
         // Breathing hero
         item {
@@ -89,7 +93,7 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("4-7-8 breathing", style = MaterialTheme.typography.titleLarge, color = Violet)
                         Text(
-                            "Dr Breus' technique to drop your heart rate — perfect before bed or a big moment.",
+                            "A slow exhale that drops your heart rate — before bed or a big moment.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -156,8 +160,7 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
 
         // Health tips
         item {
-            Spacer(Modifier.height(4.dp))
-            Text("❤️ Health tips", style = MaterialTheme.typography.headlineSmall)
+            SectionLabel("Health tips")
         }
         items(MindContent.healthTips) { tip ->
             ExpandableCard(
@@ -216,6 +219,8 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                 }
             }
         }
+
+        item { HumanDoorCard() }
     }
 }
 
@@ -248,5 +253,17 @@ private fun MeditationGuideCard(
         ) {
             Text(if (done) "Marked done ✓ — undo" else "Mark done")
         }
+    }
+}
+
+@Composable
+private fun HumanDoorCard() {
+    SectionCard(title = "A human, when you're ready", icon = Icons.Rounded.Handshake, accent = Emerald) {
+        Text(
+            "The app holds the plan and the numbers. A personal trainer or physio sees what an app can't: " +
+                "the form, the compensations, the thing you're avoiding. No pressure. The door is simply open.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

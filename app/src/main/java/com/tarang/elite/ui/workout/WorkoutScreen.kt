@@ -1,7 +1,6 @@
 package com.tarang.elite.ui.workout
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,14 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,13 +46,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.tarang.elite.TarangApp
-import com.tarang.elite.data.content.ExerciseSpec
 import com.tarang.elite.data.content.MindContent
-import com.tarang.elite.data.content.WorkoutLibrary
-import com.tarang.elite.data.content.WorkoutSpec
+import com.tarang.elite.data.content.dayName
+import com.tarang.elite.data.content.placeEnum
+import com.tarang.elite.data.db.ExerciseEntity
+import com.tarang.elite.data.db.WorkoutWithExercises
+import com.tarang.elite.data.db.orderedExercises
+import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.ui.components.AnimatedCheckCircle
 import com.tarang.elite.ui.components.ConfettiOverlay
+import com.tarang.elite.ui.components.PlaceBadge
 import com.tarang.elite.ui.components.appViewModel
 import com.tarang.elite.ui.components.rememberConfettiState
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,12 +68,16 @@ import java.time.LocalDate
 
 class WorkoutViewModel(
     private val tracking: TrackingRepository,
-    val spec: WorkoutSpec,
+    programme: ProgrammeRepository,
+    workoutId: String,
 ) : ViewModel() {
 
     private val todayIso = LocalDate.now().toString()
 
-    /** Set of exercise ids ticked today — survives leaving and returning. */
+    val workout: StateFlow<WorkoutWithExercises?> = programme.workout(workoutId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Exercise ids ticked today — survives leaving and returning. */
     val doneIds: StateFlow<Set<String>> = tracking.ticks(todayIso)
         .map { list -> list.filter { it.done }.map { it.exerciseId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -77,15 +86,14 @@ class WorkoutViewModel(
         viewModelScope.launch { tracking.setTick(todayIso, exerciseId, !currentlyDone) }
     }
 
-    fun complete(completedCount: Int) {
+    fun complete(name: String, completed: Int, total: Int) {
         viewModelScope.launch {
             tracking.logWorkout(
                 date = todayIso,
-                dayLabel = LocalDate.now().dayOfWeek.name.lowercase()
-                    .replaceFirstChar { it.uppercase() },
-                name = spec.name,
-                completed = completedCount,
-                total = spec.exercises.size,
+                dayLabel = dayName(LocalDate.now().dayOfWeek.value),
+                name = name,
+                completed = completed,
+                total = total,
             )
         }
     }
@@ -94,16 +102,21 @@ class WorkoutViewModel(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
-    workoutKey: String,
+    workoutId: String,
     onBack: () -> Unit,
+    onEdit: (String) -> Unit,
 ) {
-    val viewModel = appViewModel(key = "workout_$workoutKey") { app: TarangApp ->
-        WorkoutViewModel(app.container.tracking, WorkoutLibrary.byKey(workoutKey))
+    val viewModel = appViewModel(key = "workout_$workoutId") { app: TarangApp ->
+        WorkoutViewModel(app.container.tracking, app.container.programme, workoutId)
     }
-    val spec = viewModel.spec
+    val workout by viewModel.workout.collectAsStateWithLifecycle()
     val doneIds by viewModel.doneIds.collectAsStateWithLifecycle()
     val confetti = rememberConfettiState()
     var celebration by remember { mutableStateOf<String?>(null) }
+
+    val w = workout
+    val exercises = w?.orderedExercises().orEmpty()
+    val completedCount = exercises.count { it.id in doneIds }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -111,12 +124,14 @@ fun WorkoutScreen(
                 TopAppBar(
                     title = {
                         Column {
-                            Text(spec.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "⏱️ ${spec.duration}  •  🔥 ${spec.intensity}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text(w?.workout?.name ?: "", style = MaterialTheme.typography.titleMedium)
+                            if (w != null) {
+                                Text(
+                                    "${w.workout.duration} · ${w.workout.intensity}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     },
                     navigationIcon = {
@@ -124,63 +139,88 @@ fun WorkoutScreen(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
+                    actions = {
+                        IconButton(onClick = { onEdit(workoutId) }) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit workout")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
+            },
+            bottomBar = {
+                if (exercises.isNotEmpty()) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        Button(
+                            onClick = {
+                                w?.let { viewModel.complete(it.workout.name, completedCount, exercises.size) }
+                                confetti.burst()
+                                celebration = MindContent.trainerCompleted.random()
+                            },
+                            enabled = completedCount > 0,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .height(54.dp),
+                        ) {
+                            Text(
+                                if (completedCount == 0) "Tick an exercise to finish"
+                                else "Finish workout · $completedCount/${exercises.size}",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
             },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    Column {
-                        Text(
-                            "🎯 ${spec.goal}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        val progress = if (spec.exercises.isEmpty()) 0f
-                        else doneIds.count { id -> spec.exercises.any { it.id == id } }
-                            .toFloat() / spec.exercises.size
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp),
-                        )
+            if (w == null) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item {
+                        Column {
+                            PlaceBadge(w.workout.placeEnum)
+                            if (w.workout.goal.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    w.workout.goal,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            LinearProgressIndicator(
+                                progress = { if (exercises.isEmpty()) 0f else completedCount.toFloat() / exercises.size },
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp),
+                            )
+                        }
                     }
-                }
-                items(spec.exercises, key = { it.id }) { exercise ->
-                    ExerciseCard(
-                        index = spec.exercises.indexOf(exercise) + 1,
-                        exercise = exercise,
-                        done = exercise.id in doneIds,
-                        onToggle = { viewModel.toggle(exercise.id, exercise.id in doneIds) },
-                    )
-                }
-                item {
-                    val completedCount =
-                        doneIds.count { id -> spec.exercises.any { it.id == id } }
-                    Button(
-                        onClick = {
-                            viewModel.complete(completedCount)
-                            confetti.burst()
-                            celebration = MindContent.trainerCompleted.random()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                    ) {
-                        Text(
-                            "COMPLETE WORKOUT  ($completedCount/${spec.exercises.size})",
-                            style = MaterialTheme.typography.labelLarge,
+                    if (exercises.isEmpty()) {
+                        item {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+                                Text("No exercises yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { onEdit(workoutId) }) { Text("Add some") }
+                            }
+                        }
+                    }
+                    itemsIndexed(exercises, key = { _, e -> e.id }) { index, exercise ->
+                        ExerciseCard(
+                            index = index + 1,
+                            exercise = exercise,
+                            done = exercise.id in doneIds,
+                            onToggle = { viewModel.toggle(exercise.id, exercise.id in doneIds) },
                         )
                     }
                 }
@@ -194,21 +234,11 @@ fun WorkoutScreen(
                 celebration = null
                 onBack()
             }) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Column(
-                        Modifier.padding(26.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("🏆", style = MaterialTheme.typography.displaySmall)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            message,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Column(Modifier.padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Session logged", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(10.dp))
+                        Text(message, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
@@ -216,9 +246,7 @@ fun WorkoutScreen(
                                 onBack()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("LET'S GO")
-                        }
+                        ) { Text("Done") }
                     }
                 }
             }
@@ -229,40 +257,37 @@ fun WorkoutScreen(
 @Composable
 private fun ExerciseCard(
     index: Int,
-    exercise: ExerciseSpec,
+    exercise: ExerciseEntity,
     done: Boolean,
     onToggle: () -> Unit,
 ) {
     var showAlt by rememberSaveable(exercise.id) { mutableStateOf(false) }
-    var showHowTo by rememberSaveable(exercise.id) { mutableStateOf(false) }
+    var showHowTo by rememberSaveable(exercise.id + "_how") { mutableStateOf(false) }
+    val hasAlt = exercise.altName.isNotBlank()
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (done) MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
-        else MaterialTheme.colorScheme.surfaceContainer,
+        color = if (done) MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(26.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("$index", style = MaterialTheme.typography.labelMedium)
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(26.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("$index", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (showAlt) exercise.altName else exercise.name,
+                        if (showAlt && hasAlt) exercise.altName else exercise.name,
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    val reps = if (showAlt && hasAlt) exercise.altReps.ifBlank { exercise.reps } else exercise.reps
                     Text(
-                        "${exercise.sets} × ${if (showAlt) exercise.altReps else exercise.reps}" +
-                            "   •   ${exercise.equipment}",
+                        "${exercise.sets} × $reps" + if (exercise.equipment.isNotBlank()) " · ${exercise.equipment}" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -270,36 +295,26 @@ private fun ExerciseCard(
                 Spacer(Modifier.width(8.dp))
                 AnimatedCheckCircle(done = done, onToggle = onToggle)
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (showAlt) exercise.altNotes else exercise.notes,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val notes = if (showAlt && hasAlt) exercise.altNotes else exercise.notes
+            if (notes.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row {
-                TextButton(onClick = { showAlt = !showAlt }) {
-                    Text(
-                        if (showAlt) "↩ Main exercise" else "Too hard? Easier option",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                if (hasAlt) {
+                    TextButton(onClick = { showAlt = !showAlt }) {
+                        Text(if (showAlt) "Back to main exercise" else "Easier option", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
-                TextButton(onClick = { showHowTo = !showHowTo }) {
-                    Text(
-                        if (showHowTo) "Hide how-to" else "How to",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                if (exercise.howTo.isNotBlank()) {
+                    TextButton(onClick = { showHowTo = !showHowTo }) {
+                        Text(if (showHowTo) "Hide how-to" else "How to", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
             if (showHowTo) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        "💡 ${exercise.howTo}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(10.dp),
-                    )
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text(exercise.howTo, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
                 }
             }
         }

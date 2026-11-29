@@ -102,7 +102,9 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     titleEmoji: String? = null,
+    icon: ImageVector? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -113,7 +115,10 @@ fun SectionCard(
         Column(Modifier.padding(18.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (titleEmoji != null) {
+                    if (icon != null) {
+                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                    } else if (titleEmoji != null) {
                         Text(titleEmoji, style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.width(8.dp))
                     }
@@ -121,7 +126,9 @@ fun SectionCard(
                         title,
                         style = MaterialTheme.typography.titleMedium,
                         color = accent,
+                        modifier = Modifier.weight(1f),
                     )
+                    trailing?.invoke()
                 }
                 Spacer(Modifier.size(12.dp))
             }

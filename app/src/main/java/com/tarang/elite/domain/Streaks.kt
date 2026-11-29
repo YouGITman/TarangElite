@@ -11,18 +11,20 @@ data class StreakInfo(
 object Streaks {
 
     /**
-     * A day is "active" when there's a check-in or a logged workout.
+     * A day is "active" when there's a check-in, a logged workout or a Garmin session.
      * Forgiveness rule: a single missed day between active days does NOT break
      * the streak (it just doesn't count). Two consecutive misses end it.
      */
     fun compute(
         checkInDates: Collection<String>,
         workoutDates: Collection<String>,
+        activityDates: Collection<String> = emptyList(),
         today: LocalDate = LocalDate.now(),
     ): StreakInfo {
         val active: Set<LocalDate> = buildSet {
             checkInDates.forEach { runCatching { add(LocalDate.parse(it)) } }
             workoutDates.forEach { runCatching { add(LocalDate.parse(it)) } }
+            activityDates.forEach { runCatching { add(LocalDate.parse(it)) } }
         }
         val workoutToday = workoutDates.any { it == today.toString() }
         val activeToday = today in active

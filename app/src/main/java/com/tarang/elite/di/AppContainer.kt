@@ -4,6 +4,7 @@ import android.content.Context
 import com.tarang.elite.data.db.AppDatabase
 import com.tarang.elite.data.health.HealthConnectManager
 import com.tarang.elite.data.repo.HealthRepository
+import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
 
 class AppContainer(context: Context) {
@@ -11,4 +12,5 @@ class AppContainer(context: Context) {
     val healthConnect: HealthConnectManager = HealthConnectManager(context)
     val tracking: TrackingRepository = TrackingRepository(database)
     val healthRepo: HealthRepository = HealthRepository(healthConnect, database)
+    val programme: ProgrammeRepository = ProgrammeRepository(database)
 }

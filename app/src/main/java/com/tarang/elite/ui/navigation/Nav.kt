@@ -36,7 +36,9 @@ import com.tarang.elite.ui.mind.MindScreen
 import com.tarang.elite.ui.progress.ProgressScreen
 import com.tarang.elite.ui.today.TodayScreen
 import com.tarang.elite.ui.train.TrainScreen
+import com.tarang.elite.ui.workout.WorkoutEditorScreen
 import com.tarang.elite.ui.workout.WorkoutScreen
+import androidx.navigation.NavHostController
 
 private data class TopTab(
     val route: String,
@@ -73,15 +75,7 @@ fun RootScaffold() {
                             ?.any { it.route == tab.route } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navController.navigateToTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = {
                                 Text(
@@ -120,13 +114,16 @@ fun RootScaffold() {
         ) {
             composable("today") {
                 TodayScreen(
-                    onOpenWorkout = { key -> navController.navigate("workout/$key") },
+                    onOpenWorkout = { id -> navController.navigate("workout/$id") },
                     onOpenBreathing = { navController.navigate("breathing") },
+                    onOpenPlan = { navController.navigateToTab("train") },
                 )
             }
             composable("train") {
                 TrainScreen(
-                    onOpenWorkout = { key -> navController.navigate("workout/$key") },
+                    onOpenWorkout = { id -> navController.navigate("workout/$id") },
+                    onEditWorkout = { id -> navController.navigate("editWorkout/$id") },
+                    onNewWorkout = { navController.navigate("newWorkout") },
                 )
             }
             composable("fuel") { FuelScreen() }
@@ -134,16 +131,37 @@ fun RootScaffold() {
                 MindScreen(onOpenBreathing = { navController.navigate("breathing") })
             }
             composable("progress") { ProgressScreen() }
-            composable("workout/{key}") { entry ->
-                val key = entry.arguments?.getString("key") ?: "tuesday"
+            composable("workout/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
                 WorkoutScreen(
-                    workoutKey = key,
+                    workoutId = id,
                     onBack = { navController.popBackStack() },
+                    onEdit = { navController.navigate("editWorkout/$it") },
+                )
+            }
+            composable("editWorkout/{id}") { entry ->
+                WorkoutEditorScreen(
+                    workoutId = entry.arguments?.getString("id"),
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable("newWorkout") {
+                WorkoutEditorScreen(
+                    workoutId = null,
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable("breathing") {
                 BreathingScreen(onBack = { navController.popBackStack() })
             }
         }
+    }
+}
+
+private fun NavHostController.navigateToTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

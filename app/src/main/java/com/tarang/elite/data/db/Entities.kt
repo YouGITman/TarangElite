@@ -1,7 +1,9 @@
 package com.tarang.elite.data.db
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 
 /** Daily morning check-in: the mental-health pulse of the app. */
 @Entity(tableName = "check_ins")
@@ -85,5 +87,64 @@ data class SyncedActivityEntity(
     val title: String,
     val type: String,
     val startMillis: Long,
+    val endMillis: Long,
     val durationMinutes: Int,
+    /** Package that wrote the record — lets us prefer Garmin's copy over duplicates. */
+    val dataOrigin: String,
 )
+
+/* ---------------- Editable programme (v2) ---------------- */
+
+/** A workout routine. [place] is "HOME" or "GYM". */
+@Entity(tableName = "workouts")
+data class WorkoutEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val place: String,
+    val duration: String,
+    val intensity: String,
+    val goal: String,
+    val sortOrder: Int,
+    val updatedAt: Long,
+)
+
+@Entity(tableName = "exercises")
+data class ExerciseEntity(
+    @PrimaryKey val id: String,
+    val workoutId: String,
+    val position: Int,
+    val name: String,
+    val sets: Int,
+    val reps: String,
+    val equipment: String,
+    val notes: String,
+    val altName: String,
+    val altReps: String,
+    val altNotes: String,
+    val howTo: String,
+)
+
+/**
+ * One row per weekday (1 = Monday … 7 = Sunday).
+ * [kind] is "WORKOUT", "CLASS" or "REST". A workout day can point at a home and/or gym routine.
+ */
+@Entity(tableName = "schedule_days")
+data class ScheduleDayEntity(
+    @PrimaryKey val dayOfWeek: Int,
+    val kind: String,
+    val title: String,
+    val duration: String,
+    val intensity: String,
+    val homeWorkoutId: String?,
+    val gymWorkoutId: String?,
+    val preferredPlace: String,
+    val priority: Boolean,
+)
+
+data class WorkoutWithExercises(
+    @Embedded val workout: WorkoutEntity,
+    @Relation(parentColumn = "id", entityColumn = "workoutId")
+    val exercises: List<ExerciseEntity>,
+)
+
+fun WorkoutWithExercises.orderedExercises(): List<ExerciseEntity> = exercises.sortedBy { it.position }

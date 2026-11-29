@@ -47,6 +47,17 @@ import com.tarang.elite.ui.components.appViewModel
 import com.tarang.elite.ui.components.scoreColor
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
+import com.tarang.elite.ui.theme.Violet
+import com.tarang.elite.data.content.dayName
+import com.tarang.elite.data.db.ScheduleDayEntity
+import com.tarang.elite.data.repo.ProgrammeRepository
+import com.tarang.elite.ui.components.ScreenHeader
+import com.tarang.elite.ui.components.SectionLabel
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Mood
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Timeline
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -64,11 +75,14 @@ data class ProgressUiState(
     val healthDays: List<DailyHealthEntity> = emptyList(),
     val activities: List<SyncedActivityEntity> = emptyList(),
     val checkIns: List<CheckInEntity> = emptyList(),
+    val trainingLog: List<TrainingEntry> = emptyList(),
+    val priorityDay: ScheduleDayEntity? = null,
 )
 
 class ProgressViewModel(
     private val tracking: TrackingRepository,
     health: HealthRepository,
+    programme: ProgrammeRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<ProgressUiState> = combine(
@@ -76,9 +90,17 @@ class ProgressViewModel(
         tracking.workoutLogs(),
         health.lastDays(14),
         health.recentActivities(),
-        tracking.recentCheckIns(14),
-    ) { metrics, logs, days, activities, checkIns ->
-        ProgressUiState(metrics, logs, days, activities, checkIns)
+        combine(tracking.recentCheckIns(14), programme.schedule()) { c, s -> c to s },
+    ) { metrics, logs, days, activities, (checkIns, schedule) ->
+        ProgressUiState(
+            metrics = metrics,
+            workoutLogs = logs,
+            healthDays = days,
+            activities = activities,
+            checkIns = checkIns,
+            trainingLog = TrainingLog.build(logs, activities),
+            priorityDay = schedule.firstOrNull { it.priority },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressUiState())
 
     fun addMetric(weightKg: Double, bodyFatPct: Double, muscleKg: Double) {
@@ -89,7 +111,7 @@ class ProgressViewModel(
 @Composable
 fun ProgressScreen() {
     val viewModel = appViewModel { app: TarangApp ->
-        ProgressViewModel(app.container.tracking, app.container.healthRepo)
+        ProgressViewModel(app.container.tracking, app.container.healthRepo, app.container.programme)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showEdit by remember { mutableStateOf(false) }
@@ -110,7 +132,7 @@ fun ProgressScreen() {
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text("Progress", style = MaterialTheme.typography.headlineMedium) }
+        item { ScreenHeader("Progress", subtitle = "Body, mind and every session in one place") }
 
         item {
             BodyCompositionCard(
@@ -121,7 +143,7 @@ fun ProgressScreen() {
 
         if (state.metrics.size >= 2) {
             item {
-                SectionCard(title = "Weight trend", titleEmoji = "⚖️") {
+                SectionCard(title = "Weight trend", icon = Icons.Rounded.Timeline) {
                     Sparkline(
                         values = state.metrics.map { it.weightKg.toFloat() },
                         modifier = Modifier
@@ -138,70 +160,9 @@ fun ProgressScreen() {
 
         item { CoachAssessment(state) }
 
-        if (state.workoutLogs.isNotEmpty()) {
-            item {
-                SectionCard(title = "Workout history", titleEmoji = "🏋️") {
-                    state.workoutLogs.take(12).forEach { log ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(log.workoutName, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    "${log.dayLabel} • ${log.date}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                "${log.completed}/${log.total}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Emerald,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (state.activities.isNotEmpty()) {
-            item {
-                SectionCard(title = "Garmin activities", titleEmoji = "⌚", accent = Cyan) {
-                    state.activities.take(10).forEach { activity ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                activityEmoji(activity.type),
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    activity.title.ifBlank { activity.type },
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Text(
-                                    formatActivityDate(activity.startMillis),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                "${activity.durationMinutes} min",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Cyan,
-                            )
-                        }
-                    }
-                }
-            }
+        if (state.trainingLog.isNotEmpty()) {
+            item { SectionLabel("Training log") }
+            item { TrainingLogCard(state.trainingLog.take(20)) }
         }
     }
 }
@@ -217,7 +178,7 @@ private fun BodyCompositionCard(
     val first = metrics.firstOrNull()
     val latest = metrics.lastOrNull()
 
-    SectionCard(title = "Body composition", titleEmoji = "💪") {
+    SectionCard(title = "Body composition", icon = Icons.Rounded.MonitorWeight) {
         if (latest == null) {
             Text(
                 "Log your first reading — weight, body fat % and muscle mass from your scales.",
@@ -286,7 +247,7 @@ private fun MetricColumn(
 
 @Composable
 private fun MoodStrip(checkIns: List<CheckInEntity>) {
-    SectionCard(title = "Mood — last 14 days", titleEmoji = "🧠") {
+    SectionCard(title = "Mood · last 14 days", icon = Icons.Rounded.Mood, accent = Violet) {
         // recent first from the DAO → reverse for left-to-right time.
         val ordered = checkIns.reversed()
         Row(
@@ -331,13 +292,12 @@ private fun MoodStrip(checkIns: List<CheckInEntity>) {
 private fun CoachAssessment(state: ProgressUiState) {
     val first = state.metrics.firstOrNull()
     val latest = state.metrics.lastOrNull()
-    val workoutsLast14 = state.workoutLogs.count {
-        runCatching { LocalDate.parse(it.date) }.getOrNull()
-            ?.isAfter(LocalDate.now().minusDays(14)) == true
-    }
+    // Distinct training days in the last fortnight — logged sessions and Garmin-only days alike.
+    val cutoff = LocalDate.now().minusDays(14)
+    val workoutsLast14 = state.trainingLog.map { it.date }.distinct().count { it.isAfter(cutoff) }
     val avgSleep = state.healthDays.mapNotNull { it.sleepMinutes }.takeIf { it.isNotEmpty() }?.average()
 
-    SectionCard(title = "Coach's assessment", titleEmoji = "🎯") {
+    SectionCard(title = "Coach's assessment", icon = Icons.Rounded.Insights) {
         AssessmentBlock(
             heading = "What's working",
             body = buildString {
@@ -367,10 +327,12 @@ private fun CoachAssessment(state: ProgressUiState) {
         AssessmentBlock(
             heading = "Focus areas",
             body = buildString {
-                append("Thursday leg day stays the priority — it's the engine of the physique you're after. ")
+                state.priorityDay?.let {
+                    append("${dayName(it.dayOfWeek)} ${it.title.lowercase(Locale.UK)} stays the priority — protect it. ")
+                }
                 append(
-                    if (workoutsLast14 >= 6) "Session count is elite ($workoutsLast14 in 14 days)."
-                    else "Aim for at least 4 sessions a week ($workoutsLast14 logged in the last 14 days).",
+                    if (workoutsLast14 >= 8) "Training is consistent: $workoutsLast14 active days in the last 14."
+                    else "Aim for at least 4 sessions a week ($workoutsLast14 active days in the last 14).",
                 )
                 if (avgSleep != null && avgSleep < 420) {
                     append(
@@ -478,24 +440,3 @@ private fun BodyMetricDialog(
 }
 
 /* ---------------------------------------------------------------------- */
-
-private fun activityEmoji(type: String): String = when (type) {
-    "Boxing" -> "🥊"
-    "Run", "Treadmill" -> "🏃"
-    "Walk" -> "🚶"
-    "Ride" -> "🚴"
-    "Strength" -> "🏋️"
-    "HIIT" -> "⚡"
-    "Yoga", "Pilates" -> "🧘"
-    "Swim" -> "🏊"
-    "Hike" -> "🥾"
-    "Rowing" -> "🚣"
-    "Elliptical" -> "🔄"
-    else -> "💪"
-}
-
-private fun formatActivityDate(startMillis: Long): String =
-    Instant.ofEpochMilli(startMillis)
-        .atZone(ZoneId.systemDefault())
-        .toLocalDateTime()
-        .format(DateTimeFormatter.ofPattern("EEE d MMM • HH:mm", Locale.UK))
