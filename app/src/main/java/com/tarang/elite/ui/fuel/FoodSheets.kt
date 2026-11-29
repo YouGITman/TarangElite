@@ -94,6 +94,7 @@ fun AddFoodSheet(
                 is AddFlow.Error -> {
                     Status(flow.message)
                     Spacer(Modifier.height(12.dp))
+                    Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text("Try scanning again") }
                     OutlinedButton(onClick = { onManual(null) }, modifier = Modifier.fillMaxWidth()) { Text("Add manually instead") }
                 }
                 is AddFlow.Portion -> PortionContent(flow, onSavePortion)
@@ -130,7 +131,7 @@ private fun SearchContent(
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        placeholder = { Text("Search, e.g. Greek yoghurt") },
+        placeholder = { Text("Food name or barcode number") },
         singleLine = true,
         trailingIcon = {
             IconButton(onClick = { onSearch(query) }) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
@@ -138,6 +139,12 @@ private fun SearchContent(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
         modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "Scanner won't read it? Type the numbers under the barcode.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
     )
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onScan, modifier = Modifier.weight(1f)) { Text("Scan barcode") }

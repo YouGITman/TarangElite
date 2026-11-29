@@ -90,12 +90,15 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
     var managingSupps by remember { mutableStateOf(false) }
 
     fun scan() {
+        // All formats and no auto-zoom: auto-zoom can over-zoom and blur the code so it never locks on.
         val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
-            .enableAutoZoom()
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
             .build()
         GmsBarcodeScanning.getClient(context, options).startScan()
-            .addOnSuccessListener { code -> code.rawValue?.let(viewModel::lookup) }
+            .addOnSuccessListener { code ->
+                val digits = code.rawValue?.filter { it.isDigit() }.orEmpty()
+                if (digits.isNotEmpty()) viewModel.lookup(digits) else viewModel.showError("That code didn't contain a product barcode. Try typing the numbers instead.")
+            }
             .addOnFailureListener { viewModel.showError("The scanner couldn't start (${it.message ?: "Google Play services"}). Try search instead.") }
     }
 

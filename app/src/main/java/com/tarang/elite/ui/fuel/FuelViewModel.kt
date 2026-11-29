@@ -148,6 +148,12 @@ class FuelViewModel(
 
     fun search(query: String) {
         if (query.isBlank()) return
+        // Typed barcode (the digits under the bars) goes straight to a lookup.
+        val digits = query.filter { !it.isWhitespace() }
+        if (digits.length in 8..14 && digits.all { it.isDigit() }) {
+            lookup(digits)
+            return
+        }
         searchJob?.cancel()
         _addFlow.value = AddFlow.Searching(query = query, loading = true)
         searchJob = viewModelScope.launch {
