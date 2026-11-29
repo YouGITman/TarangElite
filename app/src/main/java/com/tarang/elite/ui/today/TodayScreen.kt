@@ -18,7 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -468,7 +468,7 @@ private fun GarminSection(
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatChip(
-                    icon = Icons.Rounded.DirectionsWalk,
+                    icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
                     value = h?.steps?.let { String.format(Locale.UK, "%,d", it) } ?: "—",
                     label = "Steps",
                     tint = Emerald,
