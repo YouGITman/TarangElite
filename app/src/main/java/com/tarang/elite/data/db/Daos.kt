@@ -29,6 +29,9 @@ interface WaterDao {
 
     @Query("SELECT * FROM water_days WHERE date = :date")
     fun byDate(date: String): Flow<WaterDayEntity?>
+
+    @Query("SELECT * FROM water_days WHERE date >= :since ORDER BY date")
+    suspend fun since(since: String): List<WaterDayEntity>
 }
 
 @Dao
@@ -38,6 +41,9 @@ interface MeditationDao {
 
     @Query("SELECT * FROM meditation_days WHERE date = :date")
     fun byDate(date: String): Flow<MeditationDayEntity?>
+
+    @Query("SELECT * FROM meditation_days WHERE date >= :since ORDER BY date")
+    suspend fun since(since: String): List<MeditationDayEntity>
 }
 
 @Dao
@@ -228,4 +234,22 @@ interface SupplementDao {
 
     @Query("DELETE FROM supplement_logs WHERE date = :date AND supplementId = :id")
     suspend fun unlog(date: String, id: Long)
+}
+
+@Dao
+interface CoachDao {
+    @Query("SELECT * FROM coach_messages WHERE timestamp >= :since ORDER BY timestamp")
+    fun since(since: Long): Flow<List<CoachMessageEntity>>
+
+    @Query("SELECT * FROM coach_messages WHERE timestamp >= :since ORDER BY timestamp")
+    suspend fun sinceOnce(since: Long): List<CoachMessageEntity>
+
+    @Insert
+    suspend fun insert(message: CoachMessageEntity): Long
+
+    @Query("DELETE FROM coach_messages")
+    suspend fun clear()
+
+    @Query("DELETE FROM coach_messages WHERE timestamp < :before")
+    suspend fun deleteOlderThan(before: Long)
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.tarang.elite.data.ai.AiFoodEstimator
 import com.tarang.elite.data.ai.ClaudeClient
 import com.tarang.elite.data.ai.CoachContext
+import com.tarang.elite.data.ai.CoachMemory
 import com.tarang.elite.data.ai.KeyVault
 import com.tarang.elite.data.db.AppDatabase
 import com.tarang.elite.data.health.HealthConnectManager
@@ -28,5 +29,6 @@ class AppContainer(context: Context) {
     val claude: ClaudeClient = ClaudeClient(keyVault)
     val foodEstimator: AiFoodEstimator = AiFoodEstimator(claude)
     val coachContext: CoachContext by lazy { CoachContext(profile, tracking, healthRepo, programme, nutrition) }
+    val coachMemory: CoachMemory = CoachMemory(context.applicationContext, database, claude)
     val reminders: ReminderScheduler = ReminderScheduler(context.applicationContext, database)
 }

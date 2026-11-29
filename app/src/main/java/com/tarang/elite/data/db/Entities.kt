@@ -213,3 +213,13 @@ data class SupplementLogEntity(
     val supplementId: Long,
     val timestamp: Long,
 )
+
+/** Saved coach conversation, kept on the phone. */
+@Entity(tableName = "coach_messages")
+data class CoachMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long,
+    val role: String,
+    val text: String,
+    val screen: String,
+)

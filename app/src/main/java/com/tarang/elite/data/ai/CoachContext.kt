@@ -47,6 +47,12 @@ class CoachContext(
         val takenIds = nutrition.supplementLogs(today.toString()).first().map { it.supplementId }.toSet()
         val logs = tracking.workoutLogs().first().take(10)
         val activities = health.recentActivities().first().take(10)
+        val weekAgo = today.minusDays(6).toString()
+        val water = tracking.waterSince(weekAgo).associateBy { it.date }
+        val meditation = tracking.meditationSince(weekAgo).associateBy { it.date }
+        val checkIns = tracking.recentCheckIns(7).first()
+        val bodies = tracking.bodyMetrics().first().takeLast(3)
+        val slips = tracking.badFoods().first().filter { it.date >= weekAgo }
 
         fun n(v: Double?, unit: String = "") = v?.let { (if (it < 10) String.format(Locale.UK, "%.1f", it) else "${it.roundToInt()}") + unit } ?: "?"
 
@@ -69,6 +75,18 @@ class CoachContext(
             entries.forEach { e -> appendLine("- ${e.meal.lowercase()}: ${e.name} ${n(e.grams, " g")}") }
             appendLine("Totals vs goals: " + goals.joinToString("; ") { g -> "${g.nutrient.label} ${n(totals[g.nutrient] ?: 0.0)}/${n(g.amount)}${g.nutrient.unit}${if (g.kind.name == "LIMIT") " max" else ""}" })
             appendLine()
+            appendLine("WATER (goal 3.0 L/day): today ${n((water[today.toString()]?.ml ?: 0) / 1000.0, " L")}; last 7 days: " +
+                (0..6).map { today.minusDays(it.toLong()).toString() }.reversed().joinToString { d -> "${d.takeLast(5)} ${n((water[d]?.ml ?: 0) / 1000.0, "L")}" })
+            appendLine("MEDITATION last 7 days (morning/evening, breathing cycles): " +
+                (0..6).map { today.minusDays(it.toLong()).toString() }.reversed().joinToString { d ->
+                    val m = meditation[d]
+                    "${d.takeLast(5)} ${if (m?.morning == true) "AM" else "-"}/${if (m?.evening == true) "PM" else "-"}/${m?.breathCycles ?: 0}"
+                })
+            appendLine("CHECK-INS last 7 days (mood/5, energy/10, stress/10): " + checkIns.reversed().joinToString { "${it.date.takeLast(5)} ${it.mood}/${it.energy}/${it.stress}" })
+            appendLine("BODY READINGS (latest last): " + bodies.joinToString { b ->
+                "${Instant.ofEpochMilli(b.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()} ${n(b.weightKg, "kg")}, fat ${n(b.bodyFatPct, "%")}, muscle ${n(b.muscleKg, "kg")}"
+            }.ifBlank { "none logged" })
+            appendLine("HONESTY LOG (off-plan food, last 7 days): " + slips.joinToString { "${it.date.takeLast(5)} ${it.food}" }.ifBlank { "none" })
             appendLine("SUPPLEMENTS: " + supps.joinToString { "${it.name} (${it.dose}, ${it.timing})${if (it.id in takenIds) " ✓ taken today" else ""}" })
             appendLine()
             appendLine("LAST 14 DAYS (date: steps / sleep min / resting HR / HRV)")
@@ -79,6 +97,7 @@ class CoachContext(
             appendLine("RECENT GARMIN SESSIONS: " + activities.joinToString("; ") {
                 "${Instant.ofEpochMilli(it.startMillis).atZone(ZoneId.systemDefault()).toLocalDate()} ${it.title} ${it.durationMinutes} min"
             })
+            appendLine("NOT AVAILABLE TO YOU: Garmin Body Battery, stress score and training load (Garmin doesn't share them); blood pressure readings (not logged in the app yet); reminders.")
             appendLine("HOME KIT: Centr resistance tube bands (5 levels), fabric loop bands, straight bar, door anchor, ankle straps; kettlebells 8/5/3 kg; 3-level step; 2 × 1.14 kg hand weights.")
         }
     }

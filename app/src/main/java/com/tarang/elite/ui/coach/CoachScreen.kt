@@ -62,6 +62,10 @@ import com.tarang.elite.data.ai.AiResult
 import com.tarang.elite.data.ai.ChatTurn
 import com.tarang.elite.data.ai.ClaudeClient
 import com.tarang.elite.data.ai.CoachContext
+import com.tarang.elite.data.ai.CoachMemory
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import com.tarang.elite.data.ai.KeyVault
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.appViewModel
@@ -72,7 +76,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CoachState(
-    val turns: List<ChatTurn> = emptyList(),
     val sending: Boolean = false,
     val error: String? = null,
     val keyStatus: String? = null,
@@ -82,6 +85,7 @@ class CoachViewModel(
     private val claude: ClaudeClient,
     private val vault: KeyVault,
     private val context: CoachContext,
+    private val memory: CoachMemory,
     private val screen: String,
 ) : ViewModel() {
 
@@ -89,20 +93,38 @@ class CoachViewModel(
     val state: StateFlow<CoachState> = _state.asStateFlow()
     val maskedKey: StateFlow<String?> = vault.masked
     val model: String get() = vault.model
+    val notes: StateFlow<String> = memory.notes
+
+    /** Saved messages from the last 7 days. */
+    val turns: StateFlow<List<ChatTurn>> = memory.messages()
+        .map { list -> list.map { ChatTurn(it.role, it.text) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun send(text: String) {
         val question = text.trim()
         if (question.isBlank() || _state.value.sending) return
-        val turns = _state.value.turns + ChatTurn("user", question)
-        _state.update { it.copy(turns = turns, sending = true, error = null) }
+        _state.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
+            memory.save("user", question, screen)
             // Rebuilt each time so answers use the latest food, Garmin and check-in data.
-            val system = SYSTEM + "\n\n" + context.build(screen)
-            when (val r = claude.send(system, turns)) {
-                is AiResult.Ok -> _state.update { it.copy(turns = turns + ChatTurn("assistant", r.text), sending = false) }
+            val notesText = memory.notes.value.takeIf { it.isNotBlank() }?.let { "\n\nCOACH NOTES (things you've learned about the user before):\n$it" }.orEmpty()
+            val system = SYSTEM + notesText + "\n\n" + context.build(screen)
+            val history = memory.history()
+            when (val r = claude.send(system, history)) {
+                is AiResult.Ok -> {
+                    memory.save("assistant", r.text, screen)
+                    memory.afterExchange(history.count { it.role == "user" })
+                    _state.update { it.copy(sending = false) }
+                }
                 is AiResult.Fail -> _state.update { it.copy(sending = false, error = r.message) }
             }
         }
+    }
+
+    fun setNotes(text: String) = memory.setNotes(text)
+
+    fun clearChat() {
+        viewModelScope.launch { memory.clearChats() }
     }
 
     fun saveKey(key: String) {
@@ -134,8 +156,6 @@ class CoachViewModel(
         vault.model = id
     }
 
-    fun clearChat() = _state.update { CoachState(keyStatus = it.keyStatus) }
-
     companion object {
         private val SYSTEM = """
             You are the personal health and fitness coach inside Tarang's own app. Write in UK English.
@@ -162,19 +182,35 @@ private fun suggestions(screen: String): List<String> = when (screen) {
 @Composable
 fun CoachScreen(screen: String, onBack: () -> Unit) {
     val viewModel = appViewModel(key = "coach_$screen") { app: TarangApp ->
-        CoachViewModel(app.container.claude, app.container.keyVault, app.container.coachContext, screen)
+        CoachViewModel(app.container.claude, app.container.keyVault, app.container.coachContext, app.container.coachMemory, screen)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val turns by viewModel.turns.collectAsStateWithLifecycle()
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    var showNotes by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     val masked by viewModel.maskedKey.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(state.turns.size, state.sending) {
-        val count = state.turns.size + if (state.sending) 1 else 0
+    LaunchedEffect(turns.size, state.sending) {
+        val count = turns.size + if (state.sending) 1 else 0
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
+    if (showNotes) {
+        NotesDialog(notes, onSave = { viewModel.setNotes(it); showNotes = false }, onDismiss = { showNotes = false })
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear chat history?") },
+            text = { Text("Deletes saved messages on this phone. Coach notes are kept; you can edit or clear those separately.") },
+            confirmButton = { TextButton(onClick = { viewModel.clearChat(); confirmClear = false }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
+    }
     if (showSettings) {
         KeySettingsDialog(
             masked = masked,
@@ -194,12 +230,13 @@ fun CoachScreen(screen: String, onBack: () -> Unit) {
                 title = {
                     Column {
                         Text("Coach")
-                        Text("Knows your plan, food, Garmin & check-in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Remembers 7 days of chat + notes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    if (state.turns.isNotEmpty()) TextButton(onClick = viewModel::clearChat) { Text("New") }
+                    TextButton(onClick = { showNotes = true }) { Text("Notes") }
+                    if (turns.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Key, contentDescription = "API key & model") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -225,7 +262,7 @@ fun CoachScreen(screen: String, onBack: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (state.turns.isEmpty()) {
+                if (turns.isEmpty()) {
                     item {
                         Text("Ask anything about your training, food, sleep or recovery.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(10.dp))
@@ -234,7 +271,7 @@ fun CoachScreen(screen: String, onBack: () -> Unit) {
                         }
                     }
                 }
-                items(state.turns) { t -> Bubble(t) }
+                items(turns) { t -> Bubble(t) }
                 if (state.sending) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -367,5 +404,38 @@ private fun KeySettingsDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+@Composable
+private fun NotesDialog(notes: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(notes) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Coach notes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "The coach's long-term memory, updated every few questions and sent with each one. Edit or clear anything.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text("Nothing yet — notes build up as you chat") },
+                    minLines = 6,
+                    maxLines = 14,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { text = "" }) { Text("Clear") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }

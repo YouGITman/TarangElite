@@ -43,6 +43,8 @@ class TrackingRepository(private val db: AppDatabase) {
 
     // ---- Water ----
     fun water(date: String): Flow<WaterDayEntity?> = db.waterDao().byDate(date)
+    suspend fun waterSince(date: String): List<WaterDayEntity> = db.waterDao().since(date)
+    suspend fun meditationSince(date: String): List<MeditationDayEntity> = db.meditationDao().since(date)
     suspend fun addWater(date: String, deltaMl: Int) {
         val current = db.waterDao().byDate(date).first()?.ml ?: 0
         val next = (current + deltaMl).coerceAtLeast(0)

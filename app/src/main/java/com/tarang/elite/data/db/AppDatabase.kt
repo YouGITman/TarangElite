@@ -25,8 +25,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FoodEntryEntity::class,
         SupplementEntity::class,
         SupplementLogEntity::class,
+        CoachMessageEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -42,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun foodDao(): FoodDao
     abstract fun supplementDao(): SupplementDao
+    abstract fun coachDao(): CoachDao
 
     companion object {
         /**
@@ -127,9 +129,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 → v5: saved coach conversations. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `coach_messages` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, " +
+                        "`role` TEXT NOT NULL, `text` TEXT NOT NULL, `screen` TEXT NOT NULL)"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tarang_elite.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }
