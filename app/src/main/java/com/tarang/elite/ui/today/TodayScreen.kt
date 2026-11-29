@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -82,6 +84,7 @@ fun TodayScreen(
     onOpenWorkout: (String) -> Unit,
     onOpenBreathing: () -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenReminders: () -> Unit,
 ) {
     val viewModel = appViewModel { app: TarangApp ->
         TodayViewModel(app.container.tracking, app.container.healthRepo, app.container.programme)
@@ -106,7 +109,7 @@ fun TodayScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Header(state) }
+        item { Header(state, onOpenReminders) }
         item { RecoveryCard(state, onCheckIn = { showCheckIn = true }) }
         item {
             SessionCard(
@@ -144,7 +147,7 @@ fun TodayScreen(
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun Header(state: TodayUiState) {
+private fun Header(state: TodayUiState, onOpenReminders: () -> Unit) {
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
@@ -158,6 +161,13 @@ private fun Header(state: TodayUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text("$greeting, Tarang", style = MaterialTheme.typography.headlineMedium)
+        }
+        IconButton(onClick = onOpenReminders) {
+            Icon(
+                Icons.Rounded.NotificationsNone,
+                contentDescription = "Reminders",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
             Row(

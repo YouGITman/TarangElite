@@ -23,6 +23,8 @@ class TarangApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         appScope.launch { container.programme.ensureSeeded() }
+        com.tarang.elite.data.reminders.ReminderNotifications.ensureChannels(this)
+        appScope.launch { container.reminders.rescheduleAll() }
 
         val request = PeriodicWorkRequestBuilder<HealthSyncWorker>(6, TimeUnit.HOURS).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(

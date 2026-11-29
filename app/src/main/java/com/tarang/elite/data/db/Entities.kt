@@ -148,3 +148,19 @@ data class WorkoutWithExercises(
 )
 
 fun WorkoutWithExercises.orderedExercises(): List<ExerciseEntity> = exercises.sortedBy { it.position }
+
+/**
+ * A user-defined reminder. [daysMask] bit 0 = Monday … bit 6 = Sunday.
+ * [gentle] reminders post silently; [endDate] (ISO) stops a reminder after that day.
+ */
+@Entity(tableName = "reminders")
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val hour: Int,
+    val minute: Int,
+    val daysMask: Int,
+    val enabled: Boolean,
+    val gentle: Boolean,
+    val endDate: String?,
+)

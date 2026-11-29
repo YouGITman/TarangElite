@@ -159,3 +159,21 @@ interface ProgrammeDao {
     @Query("UPDATE schedule_days SET gymWorkoutId = NULL WHERE gymWorkoutId = :id")
     suspend fun clearGymRefs(id: String)
 }
+
+@Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminders ORDER BY hour, minute")
+    fun all(): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders")
+    suspend fun allOnce(): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun byId(id: Long): ReminderEntity?
+
+    @Upsert
+    suspend fun upsert(reminder: ReminderEntity): Long
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun delete(id: Long)
+}

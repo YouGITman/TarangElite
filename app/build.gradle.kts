@@ -13,8 +13,8 @@ android {
         applicationId = "com.tarang.elite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "4.0.0"
+        versionCode = 3
+        versionName = "4.1.0"
     }
 
     signingConfigs {

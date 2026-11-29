@@ -21,8 +21,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WorkoutEntity::class,
         ExerciseEntity::class,
         ScheduleDayEntity::class,
+        ReminderEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -35,6 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bodyMetricDao(): BodyMetricDao
     abstract fun healthDao(): HealthDao
     abstract fun programmeDao(): ProgrammeDao
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         /**
@@ -83,9 +85,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 → v3: adds in-app reminders. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reminders` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`hour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, `daysMask` INTEGER NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, `gentle` INTEGER NOT NULL, `endDate` TEXT)"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tarang_elite.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }
