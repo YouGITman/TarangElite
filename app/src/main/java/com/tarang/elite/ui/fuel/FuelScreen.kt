@@ -1,5 +1,16 @@
 package com.tarang.elite.ui.fuel
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,7 +90,10 @@ import kotlin.math.roundToInt
 @Composable
 fun FuelScreen(onOpenProfile: () -> Unit) {
     val viewModel = appViewModel { app: TarangApp ->
-        FuelViewModel(app.container.nutrition, app.container.programme, app.container.profile, app.container.tracking)
+        FuelViewModel(
+            app.container.nutrition, app.container.programme, app.container.profile, app.container.tracking,
+            app.container.foodEstimator, app.container.claude,
+        )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val flow by viewModel.addFlow.collectAsStateWithLifecycle()
@@ -102,6 +116,32 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
             .addOnFailureListener { viewModel.showError("The scanner couldn't start (${it.message ?: "Google Play services"}). Try search instead.") }
     }
 
+    val scope = rememberCoroutineScope()
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    fun sendPhoto(uri: Uri) {
+        scope.launch {
+            val b64 = withContext(Dispatchers.Default) { encodeJpegForAi(context, uri) }
+            if (b64 != null) viewModel.photo(b64) else viewModel.showError("Couldn't read that photo.")
+        }
+    }
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = photoUri
+        if (ok && u != null) sendPhoto(u)
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) sendPhoto(uri)
+    }
+    fun takePhoto() {
+        val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+        val file = File(dir, "meal_${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        photoUri = uri
+        takePicture.launch(uri)
+    }
+    fun pickFromGallery() {
+        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
     AddFoodSheet(
         flow = flow,
         recent = recent,
@@ -111,6 +151,11 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         onManual = viewModel::openManual,
         onSavePortion = viewModel::savePortion,
         onDismiss = viewModel::close,
+        onOpenDescribe = viewModel::openDescribe,
+        onDescribe = viewModel::describe,
+        onPhoto = { takePhoto() },
+        onGallery = { pickFromGallery() },
+        onChooseCandidate = viewModel::chooseCandidate,
     )
     if (managingSupps) {
         SupplementManager(
@@ -126,7 +171,7 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -178,6 +223,20 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
                     Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Search")
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = viewModel::openDescribe, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Describe")
+                }
+                FilledTonalButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Photo")
                 }
             }
         }

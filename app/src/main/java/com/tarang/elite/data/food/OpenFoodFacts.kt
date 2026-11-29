@@ -18,6 +18,10 @@ data class FoodProduct(
     val servingLabel: String?,
     val per100: Map<Nutrient, Double>,
     val source: String,
+    /** Named portion options, e.g. "1 rotli" to 35.0. */
+    val portions: List<Pair<String, Double>> = emptyList(),
+    /** Extra context, e.g. AI confidence or "typical homemade estimate". */
+    val note: String? = null,
 )
 
 sealed interface LookupResult {

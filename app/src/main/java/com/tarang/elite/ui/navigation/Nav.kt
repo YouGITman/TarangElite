@@ -35,6 +35,9 @@ import com.tarang.elite.ui.mind.BreathingScreen
 import com.tarang.elite.ui.mind.MindScreen
 import com.tarang.elite.ui.progress.ProgressScreen
 import com.tarang.elite.ui.reminders.RemindersScreen
+import com.tarang.elite.ui.coach.CoachScreen
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.rounded.AutoAwesome
 import com.tarang.elite.ui.profile.ProfileScreen
 import com.tarang.elite.ui.today.TodayScreen
 import com.tarang.elite.ui.train.TrainScreen
@@ -65,8 +68,21 @@ fun RootScaffold() {
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hierarchy?.any { it.route in topRoutes } == true
 
+    val currentTab = topTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.route
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            if (showBottomBar) {
+                ExtendedFloatingActionButton(
+                    onClick = { navController.navigate("coach/${currentTab ?: "today"}") },
+                    icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+                    text = { Text("Ask") },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
@@ -154,6 +170,12 @@ fun RootScaffold() {
                 WorkoutEditorScreen(
                     workoutId = null,
                     onDone = { navController.popBackStack() },
+                )
+            }
+            composable("coach/{screen}") { entry ->
+                CoachScreen(
+                    screen = entry.arguments?.getString("screen") ?: "today",
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("reminders") {

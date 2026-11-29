@@ -2,6 +2,8 @@ package com.tarang.elite.ui.fuel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +69,11 @@ fun AddFoodSheet(
     onManual: (String?) -> Unit,
     onSavePortion: (AddFlow.Portion, Double, MealSlot) -> Unit,
     onDismiss: () -> Unit,
+    onOpenDescribe: () -> Unit,
+    onDescribe: (String) -> Unit,
+    onPhoto: () -> Unit,
+    onGallery: () -> Unit,
+    onChooseCandidate: (AddFlow.AiResults, Int) -> Unit,
 ) {
     if (flow == AddFlow.Closed) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -83,7 +91,10 @@ fun AddFoodSheet(
                 .padding(bottom = 16.dp),
         ) {
             when (flow) {
-                is AddFlow.Searching -> SearchContent(flow, recent, onSearch, onChoose, onScan, onManual)
+                is AddFlow.Searching -> SearchContent(flow, recent, onSearch, onChoose, onScan, onManual, onOpenDescribe, onPhoto)
+                is AddFlow.Describe -> DescribeContent(flow, onDescribe, onPhoto, onGallery)
+                is AddFlow.Analysing -> Status(flow.message, loading = true)
+                is AddFlow.AiResults -> AiResultsContent(flow, onChooseCandidate, onDismiss)
                 is AddFlow.LookingUp -> Status("Looking up ${flow.barcode}…", loading = true)
                 is AddFlow.NotFound -> {
                     Status("Barcode ${flow.barcode} isn't in Open Food Facts yet.")
@@ -124,6 +135,8 @@ private fun SearchContent(
     onChoose: (FoodProduct) -> Unit,
     onScan: () -> Unit,
     onManual: (String?) -> Unit,
+    onOpenDescribe: () -> Unit,
+    onPhoto: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(flow.query) }
     Text("Add food", style = MaterialTheme.typography.headlineSmall)
@@ -149,6 +162,10 @@ private fun SearchContent(
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onScan, modifier = Modifier.weight(1f)) { Text("Scan barcode") }
         OutlinedButton(onClick = { onManual(null) }, modifier = Modifier.weight(1f)) { Text("Enter manually") }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onOpenDescribe, modifier = Modifier.weight(1f)) { Text("Describe meal") }
+        OutlinedButton(onClick = onPhoto, modifier = Modifier.weight(1f)) { Text("Photo") }
     }
 
     val showingResults = flow.query.isNotBlank()
@@ -177,7 +194,10 @@ private fun ProductRow(p: FoodProduct, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(p.brand.ifBlank { null }, p.per100[Nutrient.PROTEIN]?.let { "${fmt1(it)} g protein" }).joinToString(" · ") + " per 100 g",
+                    listOfNotNull(
+                        p.brand.ifBlank { null } ?: p.source.takeIf { it.startsWith("Home") },
+                        p.per100[Nutrient.PROTEIN]?.let { "${fmt1(it)} g protein" },
+                    ).joinToString(" · ") + " per 100 g",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -189,6 +209,7 @@ private fun ProductRow(p: FoodProduct, onClick: () -> Unit) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PortionContent(flow: AddFlow.Portion, onSave: (AddFlow.Portion, Double, MealSlot) -> Unit) {
     val p = flow.product
@@ -204,7 +225,22 @@ private fun PortionContent(flow: AddFlow.Portion, onSave: (AddFlow.Portion, Doub
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        p.note?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
         Spacer(Modifier.height(14.dp))
+        if (p.portions.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                p.portions.forEach { (label, g) ->
+                    FilterChip(
+                        selected = gramsText.toDoubleOrNull() == g,
+                        onClick = { gramsText = fmt1(g) },
+                        label = { Text("$label · ${fmt1(g)} g") },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -215,8 +251,10 @@ private fun PortionContent(flow: AddFlow.Portion, onSave: (AddFlow.Portion, Doub
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f),
             )
-            p.servingGrams?.let { s ->
-                OutlinedButton(onClick = { gramsText = fmt1(s) }) { Text(p.servingLabel?.take(14) ?: "1 serving") }
+            if (p.portions.isEmpty()) {
+                p.servingGrams?.let { s ->
+                    OutlinedButton(onClick = { gramsText = fmt1(s) }) { Text(p.servingLabel?.take(14) ?: "1 serving") }
+                }
             }
             OutlinedButton(onClick = { gramsText = "100" }) { Text("100 g") }
         }
@@ -264,6 +302,74 @@ private fun PortionContent(flow: AddFlow.Portion, onSave: (AddFlow.Portion, Doub
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text(if (flow.editingId != null) "Update" else "Add to ${meal.label.lowercase(Locale.UK)}") }
     }
+}
+
+@Composable
+private fun DescribeContent(flow: AddFlow.Describe, onDescribe: (String) -> Unit, onPhoto: () -> Unit, onGallery: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(flow.text) }
+    Text("Describe your meal", style = MaterialTheme.typography.headlineSmall)
+    Text(
+        "e.g. \"2 rotli with ghee, a bowl of bateta nu shaak and some kadhi\". The AI estimates each item and gives portion options.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        placeholder = { Text("What did you eat?") },
+        minLines = 2,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(10.dp))
+    Button(onClick = { onDescribe(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Estimate") }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onPhoto, modifier = Modifier.weight(1f)) { Text("Take photo") }
+        OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("From gallery") }
+    }
+}
+
+@Composable
+private fun AiResultsContent(flow: AddFlow.AiResults, onChoose: (AddFlow.AiResults, Int) -> Unit, onDone: () -> Unit) {
+    Text("Is it this?", style = MaterialTheme.typography.headlineSmall)
+    flow.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Text(
+        "Tap each item to confirm the portion and add it. Alternatives for the same item share a number; pick one.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 6.dp),
+    )
+    LazyColumn(Modifier.heightIn(max = 440.dp)) {
+        items(flow.items.size) { i ->
+            val p = flow.items[i]
+            val added = i in flow.added
+            Surface(
+                onClick = { if (!added) onChoose(flow, i) },
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            listOfNotNull(p.note, p.servingGrams?.let { "~${fmt1(it)} g" }).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (added) {
+                        Text("Added ✓", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    } else {
+                        Text("${p.per100[Nutrient.KCAL]?.let { k -> ((k * (p.servingGrams ?: 100.0)) / 100).roundToInt() } ?: "–"} kcal", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(if (flow.added.isEmpty()) "Cancel" else "Done") }
+    Text("AI estimates for home cooking; real values depend on recipe and portion.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable

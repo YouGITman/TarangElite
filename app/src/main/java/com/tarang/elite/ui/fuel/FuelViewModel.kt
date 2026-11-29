@@ -7,7 +7,11 @@ import com.tarang.elite.data.content.dayKind
 import com.tarang.elite.data.db.BadFoodEntity
 import com.tarang.elite.data.db.FoodEntryEntity
 import com.tarang.elite.data.db.SupplementEntity
+import com.tarang.elite.data.ai.AiFoodEstimator
+import com.tarang.elite.data.ai.ClaudeClient
+import com.tarang.elite.data.ai.EstimateResult
 import com.tarang.elite.data.food.FoodProduct
+import com.tarang.elite.data.food.HomeDishes
 import com.tarang.elite.data.food.LookupResult
 import com.tarang.elite.data.food.MealSlot
 import com.tarang.elite.data.food.NutritionRepository
@@ -55,8 +59,18 @@ sealed interface AddFlow {
     data class LookingUp(val barcode: String) : AddFlow
     data class NotFound(val barcode: String) : AddFlow
     data class Error(val message: String) : AddFlow
-    data class Portion(val product: FoodProduct, val editingId: Long? = null, val grams: Double? = null, val meal: MealSlot? = null) : AddFlow
+    data class Portion(
+        val product: FoodProduct,
+        val editingId: Long? = null,
+        val grams: Double? = null,
+        val meal: MealSlot? = null,
+        val returnTo: AiResults? = null,
+        val index: Int? = null,
+    ) : AddFlow
     data class Manual(val barcode: String? = null) : AddFlow
+    data class Describe(val text: String = "") : AddFlow
+    data class Analysing(val message: String) : AddFlow
+    data class AiResults(val items: List<FoodProduct>, val summary: String?, val added: Set<Int> = emptySet()) : AddFlow
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,6 +79,8 @@ class FuelViewModel(
     programme: ProgrammeRepository,
     profileRepo: ProfileRepository,
     private val tracking: TrackingRepository,
+    private val estimator: AiFoodEstimator,
+    private val claude: ClaudeClient,
 ) : ViewModel() {
 
     private val selectedDate = MutableStateFlow(LocalDate.now())
@@ -158,7 +174,9 @@ class FuelViewModel(
         _addFlow.value = AddFlow.Searching(query = query, loading = true)
         searchJob = viewModelScope.launch {
             var error: String? = null
-            val results = OpenFoodFacts.search(query) { error = it }
+            val local = HomeDishes.search(query)
+            val results = local + OpenFoodFacts.search(query) { error = it }
+            if (local.isNotEmpty()) error = null
             _addFlow.value = AddFlow.Searching(
                 query = query,
                 results = results,
@@ -174,8 +192,37 @@ class FuelViewModel(
             } else {
                 nutrition.add(flow.product, grams, meal, selectedDate.value.toString())
             }
-            _addFlow.value = AddFlow.Closed
+            val back = flow.returnTo
+            _addFlow.value = if (back != null && flow.index != null) back.copy(added = back.added + flow.index) else AddFlow.Closed
         }
+    }
+
+    // ---- AI: describe or photograph a meal ----
+
+    val aiAvailable: Boolean get() = claude.hasKey
+
+    fun openDescribe() { _addFlow.value = AddFlow.Describe() }
+
+    fun describe(text: String) {
+        if (text.isBlank()) return
+        if (!claude.hasKey) { _addFlow.value = AddFlow.Error(NO_KEY); return }
+        _addFlow.value = AddFlow.Analysing("Working out what's in that…")
+        viewModelScope.launch { _addFlow.value = toFlow(estimator.fromText(text.trim())) }
+    }
+
+    fun photo(jpegBase64: String) {
+        if (!claude.hasKey) { _addFlow.value = AddFlow.Error(NO_KEY); return }
+        _addFlow.value = AddFlow.Analysing("Looking at your photo…")
+        viewModelScope.launch { _addFlow.value = toFlow(estimator.fromPhoto(jpegBase64, null)) }
+    }
+
+    private fun toFlow(r: EstimateResult): AddFlow = when (r) {
+        is EstimateResult.Ok -> AddFlow.AiResults(r.items, r.summary)
+        is EstimateResult.Fail -> AddFlow.Error(r.message)
+    }
+
+    fun chooseCandidate(results: AddFlow.AiResults, index: Int) {
+        _addFlow.value = AddFlow.Portion(results.items[index], returnTo = results, index = index)
     }
 
     fun delete(id: Long) {
@@ -202,5 +249,9 @@ class FuelViewModel(
     fun logBadFood(food: String) {
         if (food.isBlank()) return
         viewModelScope.launch { tracking.logBadFood(food.trim()) }
+    }
+
+    companion object {
+        const val NO_KEY = "Describing or photographing food uses the AI. Add your API key: tap Ask, then the key icon."
     }
 }

@@ -58,6 +58,17 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Meal photos are written to the app cache and shared with the camera app -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Pre-download Google's barcode scanner UI so the first scan is instant -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
