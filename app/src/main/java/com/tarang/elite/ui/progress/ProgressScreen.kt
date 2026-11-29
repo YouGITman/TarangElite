@@ -53,6 +53,7 @@ import com.tarang.elite.data.db.ScheduleDayEntity
 import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.ui.components.ScreenHeader
 import com.tarang.elite.ui.components.SectionLabel
+import com.tarang.elite.ui.health.WorkoutDetailSheet
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Mood
@@ -117,6 +118,8 @@ fun ProgressScreen() {
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showEdit by remember { mutableStateOf(false) }
+    var workoutSheet by remember { mutableStateOf<SyncedActivityEntity?>(null) }
+    workoutSheet?.let { WorkoutDetailSheet(it.uid, it.title, onDismiss = { workoutSheet = null }) }
 
     if (showEdit) {
         BodyMetricDialog(
@@ -163,8 +166,8 @@ fun ProgressScreen() {
         item { CoachAssessment(state) }
 
         if (state.trainingLog.isNotEmpty()) {
-            item { SectionLabel("Training log") }
-            item { TrainingLogCard(state.trainingLog.take(20)) }
+            item { SectionLabel("Training log · tap a Garmin session for detail") }
+            item { TrainingLogCard(state.trainingLog.take(20), onOpenGarmin = { workoutSheet = it }) }
         }
     }
 }

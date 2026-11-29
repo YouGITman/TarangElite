@@ -3,7 +3,9 @@ package com.tarang.elite.data.health
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -36,8 +38,20 @@ class HealthConnectManager(private val context: Context) {
         HealthPermission.getReadPermission(WeightRecord::class),
     )
 
+    /** Extra detail (heart-rate curves, distance). Optional: sync works without them. */
+    val detailPermissions: Set<String> = setOf(
+        HealthPermission.getReadPermission(HeartRateRecord::class),
+        HealthPermission.getReadPermission(DistanceRecord::class),
+    )
+
     val permissionsToRequest: Set<String> =
-        requiredPermissions + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+        requiredPermissions + detailPermissions + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+
+    suspend fun hasDetailPermissions(): Boolean = try {
+        client.permissionController.getGrantedPermissions().containsAll(detailPermissions)
+    } catch (e: Exception) {
+        false
+    }
 
     fun status(): HcStatus = when (HealthConnectClient.getSdkStatus(context)) {
         HealthConnectClient.SDK_AVAILABLE -> HcStatus.AVAILABLE
@@ -45,7 +59,7 @@ class HealthConnectManager(private val context: Context) {
         else -> HcStatus.UNAVAILABLE
     }
 
-    private val client: HealthConnectClient by lazy { HealthConnectClient.getOrCreate(context) }
+    internal val client: HealthConnectClient by lazy { HealthConnectClient.getOrCreate(context) }
 
     suspend fun hasRequiredPermissions(): Boolean = try {
         client.permissionController.getGrantedPermissions().containsAll(requiredPermissions)

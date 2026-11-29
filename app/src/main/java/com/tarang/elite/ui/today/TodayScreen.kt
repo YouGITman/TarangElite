@@ -59,6 +59,9 @@ import com.tarang.elite.data.db.WorkoutWithExercises
 import com.tarang.elite.data.db.orderedExercises
 import com.tarang.elite.data.health.HcStatus
 import com.tarang.elite.ui.components.BrandToggle
+import com.tarang.elite.ui.health.Metric
+import com.tarang.elite.ui.health.MetricDetailSheet
+import com.tarang.elite.ui.health.WorkoutDetailSheet
 import com.tarang.elite.ui.components.IconTile
 import com.tarang.elite.ui.components.ProgressRing
 import com.tarang.elite.ui.components.SectionCard
@@ -94,6 +97,10 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hcState by viewModel.hcState.collectAsStateWithLifecycle()
     var showCheckIn by remember { mutableStateOf(false) }
+    var metricSheet by remember { mutableStateOf<Metric?>(null) }
+    var workoutSheet by remember { mutableStateOf<SyncedActivityEntity?>(null) }
+    metricSheet?.let { MetricDetailSheet(it, onDismiss = { metricSheet = null }) }
+    workoutSheet?.let { WorkoutDetailSheet(it.uid, it.title, onDismiss = { workoutSheet = null }) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract(),
@@ -134,13 +141,14 @@ fun TodayScreen(
                 }
             }
         }
-        item { RecoveryCard(state, onCheckIn = { showCheckIn = true }) }
+        item { RecoveryCard(state, onCheckIn = { showCheckIn = true }, onOpenMetric = { metricSheet = it }) }
         item {
             SessionCard(
                 state = state,
                 onOpenWorkout = onOpenWorkout,
                 onMarkAttended = { state.session?.day?.let(viewModel::markClassAttended) },
                 onOpenPlan = onOpenPlan,
+                onOpenActivity = { workoutSheet = it },
             )
         }
         item {
@@ -149,6 +157,7 @@ fun TodayScreen(
                 hcState = hcState,
                 onConnect = { permissionLauncher.launch(viewModel.permissionsToRequest()) },
                 onSync = viewModel::syncNow,
+                onOpenMetric = { metricSheet = it },
             )
         }
         item { SectionLabel("Daily habits") }
@@ -226,7 +235,7 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfi
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit) {
+private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit, onOpenMetric: (Metric) -> Unit) {
     SectionCard {
         val recovery = state.recovery
         if (recovery == null) {
@@ -282,6 +291,9 @@ private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 recovery.components.forEach { c ->
                     Surface(
+                        onClick = {
+                            if (c.name != "How you feel") onOpenMetric(if (c.name == "Sleep") Metric.SLEEP else Metric.HEART)
+                        },
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.weight(1f),
@@ -322,6 +334,7 @@ private fun SessionCard(
     onOpenWorkout: (String) -> Unit,
     onMarkAttended: () -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenActivity: (SyncedActivityEntity) -> Unit,
 ) {
     val session = state.session
     if (session == null) {
@@ -384,7 +397,7 @@ private fun SessionCard(
 
         if (state.garminToday.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            state.garminToday.forEach { GarminLine(it) }
+            state.garminToday.forEach { a -> GarminLine(a, onClick = { onOpenActivity(a) }) }
         }
     }
 }
@@ -467,10 +480,11 @@ private fun DoneLine(text: String) {
 }
 
 @Composable
-private fun GarminLine(activity: SyncedActivityEntity) {
+private fun GarminLine(activity: SyncedActivityEntity, onClick: () -> Unit) {
     val time = Instant.ofEpochMilli(activity.startMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
     Surface(
+        onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = Cyan.copy(alpha = 0.10f),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -502,6 +516,7 @@ private fun GarminSection(
     hcState: HcUiState,
     onConnect: () -> Unit,
     onSync: () -> Unit,
+    onOpenMetric: (Metric) -> Unit,
 ) {
     if (hcState.status == HcStatus.AVAILABLE && hcState.hasPermissions) {
         val h = state.todayHealth
@@ -513,6 +528,7 @@ private fun GarminSection(
                     label = "Steps",
                     tint = Emerald,
                     modifier = Modifier.weight(1f),
+                    onClick = { onOpenMetric(Metric.STEPS) },
                 )
                 StatChip(
                     icon = Icons.Rounded.Bedtime,
@@ -520,6 +536,7 @@ private fun GarminSection(
                     label = "Sleep",
                     tint = Violet,
                     modifier = Modifier.weight(1f),
+                    onClick = { onOpenMetric(Metric.SLEEP) },
                 )
                 StatChip(
                     icon = Icons.Rounded.MonitorHeart,
@@ -527,6 +544,7 @@ private fun GarminSection(
                     label = "Resting HR",
                     tint = Rose,
                     modifier = Modifier.weight(1f),
+                    onClick = { onOpenMetric(Metric.HEART) },
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

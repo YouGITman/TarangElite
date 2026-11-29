@@ -1,5 +1,6 @@
 package com.tarang.elite.ui.progress
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,12 +76,18 @@ object TrainingLog {
 }
 
 @Composable
-fun TrainingLogCard(entries: List<TrainingEntry>) {
+fun TrainingLogCard(entries: List<TrainingEntry>, onOpenGarmin: (SyncedActivityEntity) -> Unit) {
     val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
     SectionCard {
         entries.forEachIndexed { index, e ->
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val g = e.garmin
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (g != null) Modifier.clickable { onOpenGarmin(g) } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 val loggedInApp = e.completed != null
                 IconTile(
                     if (loggedInApp) Icons.Rounded.FitnessCenter else Icons.Rounded.Watch,
@@ -102,11 +109,11 @@ fun TrainingLogCard(entries: List<TrainingEntry>) {
                     } else if (e.completed != null) {
                         Text("Done", style = MaterialTheme.typography.titleSmall, color = Emerald)
                     }
-                    e.garmin?.let { g ->
+                    e.garmin?.let { gm ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Watch, contentDescription = "Garmin", tint = Cyan, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text("${g.durationMinutes} min", style = MaterialTheme.typography.labelSmall, color = Cyan)
+                            Text("${gm.durationMinutes} min ›", style = MaterialTheme.typography.labelSmall, color = Cyan)
                         }
                     }
                 }
