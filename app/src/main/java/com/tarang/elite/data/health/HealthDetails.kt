@@ -70,26 +70,28 @@ class HealthDetails(private val hc: HealthConnectManager) {
         return start to end
     }
 
-    /** Steps per hour (index 0–23) for [date]. */
+    /** Steps per hour (index 0–23) for [date], Garmin's figures (falls back to all sources). */
     suspend fun hourlySteps(date: LocalDate): List<Long> = withContext(Dispatchers.IO) {
-        val hours = LongArray(24)
-        try {
-            val (start, end) = dayRange(date)
-            if (end.isAfter(start)) {
-                client.aggregateGroupByDuration(
-                    AggregateGroupByDurationRequest(
-                        metrics = setOf(StepsRecord.COUNT_TOTAL),
-                        timeRangeFilter = TimeRangeFilter.between(start, end),
-                        timeRangeSlicer = Duration.ofHours(1),
-                    ),
-                ).forEach { bucket ->
-                    val hour = bucket.startTime.atZone(zone).hour
-                    hours[hour] += bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
+        val (start, end) = dayRange(date)
+        if (!end.isAfter(start)) return@withContext List(24) { 0L }
+        fun request(origins: Set<androidx.health.connect.client.records.metadata.DataOrigin>) = AggregateGroupByDurationRequest(
+            metrics = setOf(StepsRecord.COUNT_TOTAL),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+            timeRangeSlicer = Duration.ofHours(1),
+            dataOriginFilter = origins,
+        )
+        suspend fun read(origins: Set<androidx.health.connect.client.records.metadata.DataOrigin>): LongArray {
+            val hours = LongArray(24)
+            try {
+                client.aggregateGroupByDuration(request(origins)).forEach { bucket ->
+                    hours[bucket.startTime.atZone(zone).hour] += bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
                 }
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
+            return hours
         }
-        hours.toList()
+        val garmin = read(GARMIN_ONLY)
+        (if (garmin.sum() > 0) garmin else read(emptySet())).toList()
     }
 
     /** The main sleep that ended on the morning of [date] (18:00 the night before → 14:00). */
@@ -159,8 +161,11 @@ class HealthDetails(private val hc: HealthConnectManager) {
             return@withContext null
         }
         val range = TimeRangeFilter.between(record.startTime, record.endTime)
+        // Prefer the workout's own source (usually Garmin) so phone-counted steps don't creep in.
+        val origin = setOf(record.metadata.dataOrigin)
         suspend fun <T : Any> agg(metric: androidx.health.connect.client.aggregate.AggregateMetric<T>): T? = try {
-            client.aggregate(AggregateRequest(setOf(metric), range))[metric]
+            client.aggregate(AggregateRequest(setOf(metric), range, origin))[metric]
+                ?: client.aggregate(AggregateRequest(setOf(metric), range))[metric]
         } catch (_: Exception) {
             null
         }

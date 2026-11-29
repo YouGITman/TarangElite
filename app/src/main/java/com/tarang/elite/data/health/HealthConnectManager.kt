@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -24,6 +25,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 enum class HcStatus { AVAILABLE, NEEDS_UPDATE, UNAVAILABLE }
+
+const val GARMIN_PACKAGE = "com.garmin.android.apps.connectmobile"
+val GARMIN_ONLY: Set<DataOrigin> = setOf(DataOrigin(GARMIN_PACKAGE))
 
 class HealthConnectManager(private val context: Context) {
 
@@ -88,15 +92,20 @@ class HealthConnectManager(private val context: Context) {
         // Steps and active calories across the calendar day
         var steps: Long? = null
         var kcal: Double? = null
+        // Garmin's figures only, so the app matches the watch. The phone's own step counter
+        // (and other apps) also write to Health Connect, which inflates an all-sources total.
+        // Falls back to all sources if Garmin has written nothing for that day.
+        val range = TimeRangeFilter.between(dayStart, dayEnd)
         try {
-            val agg = client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL, TotalCaloriesBurnedRecord.ENERGY_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd),
-                )
-            )
-            steps = agg[StepsRecord.COUNT_TOTAL]
-            kcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+            steps = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range, GARMIN_ONLY))[StepsRecord.COUNT_TOTAL]
+                ?.takeIf { it > 0 }
+                ?: client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))[StepsRecord.COUNT_TOTAL]
+        } catch (_: Exception) {
+        }
+        try {
+            kcal = client.aggregate(AggregateRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL), range, GARMIN_ONLY))[TotalCaloriesBurnedRecord.ENERGY_TOTAL]
+                ?.inKilocalories?.takeIf { it > 0 }
+                ?: client.aggregate(AggregateRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL), range))[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
         } catch (_: Exception) {
         }
 
