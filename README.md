@@ -42,7 +42,15 @@ What can't sync (Garmin keeps these proprietary): Body Battery, Garmin stress sc
 
 **Tip:** exempt both *Garmin Connect* and *Health Connect* from battery optimisation (Settings → Apps → … → Battery → Unrestricted) so background sync never stalls.
 
-## 4. Daily flow
+## 4. What's new in v4
+
+- **Edit your week** — Train tab → tap any day to switch it between Workout, Class or Rest, rename it, set duration/intensity, and star a priority session.
+- **Home and Gym options** — a workout day can link a home routine *and* a gym routine. Today shows a Home | Gym toggle; the day's default is set in the editor.
+- **Edit workouts** — Train tab → any workout → add, remove, reorder (arrows) and edit exercises, including the easier option and how-to. Duplicate a workout to make a home version of a gym session.
+- **No more duplicate Garmin sessions** — when Garmin and another app both write the same session to Health Connect, only Garmin's copy is kept; the training log on Progress merges a logged session with its Garmin recording.
+- Your existing check-ins, body readings and history are migrated, not wiped.
+
+## 5. Daily flow
 
 - **Morning:** open the app → 10-second check-in (mood, energy, stress) → your Recovery Score is revealed with advice for the day.
 - **Train:** start the day's session, tick exercises off (with easier alternatives one tap away), and get a confetti celebration on completion.
@@ -50,33 +58,33 @@ What can't sync (Garmin keeps these proprietary): Body Battery, Garmin stress sc
 - **Mind:** 4-7-8 breathing orb with haptic pacing, guided meditations, power-nap protocol.
 - **Progress:** body composition trends, mood strip, coach's assessment, full Garmin activity history.
 
-## 5. Shipping updates
+## 6. Shipping updates
 
 1. Make changes.
 2. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
-3. Commit and push — GitHub builds, signs and republishes `TarangElite.apk` on the **latest** release.
+3. Commit and push — GitHub builds every branch; pushes to `main` also sign and republish `TarangElite.apk` on the **latest** release.
 4. Download and install over the top.
 
-## 6. Project map
+## 7. Project map
 
 ```
 app/src/main/java/com/tarang/elite/
 ├── data/
-│   ├── content/      Workouts, nutrition, mind content (your full programme)
-│   ├── db/           Room database (check-ins, logs, metrics, synced health)
+│   ├── content/      Starting programme seed, nutrition, mind content
+│   ├── db/           Room database (programme, check-ins, logs, metrics, synced health)
 │   ├── health/       Health Connect reader + background sync worker
 │   └── repo/         Repositories
-├── domain/           Recovery Score + streak logic
+├── domain/           Recovery Score, streaks, Garmin de-duplication
 ├── di/               Manual dependency container
 └── ui/
     ├── today/        Recovery card, check-in sheet, Garmin, water, streak
-    ├── train/        Weekly schedule + exercise library
-    ├── workout/      Live session screen with confetti
+    ├── train/        Editable week + workout library
+    ├── workout/      Live session + workout editor
     ├── fuel/         Macros, meals, food guide, honesty log
     ├── mind/         Meditations, breathing screen, quotes, stories
-    ├── progress/     Body comp, sparkline, mood strip, coach assessment
+    ├── progress/     Body comp, mood strip, coach assessment, merged training log
     ├── navigation/   5-tab bottom navigation
-    └── theme/        Dark amber/slate Material 3 theme
+    └── theme/        Gold/navy Material 3 theme
 ```
 
 **Notes**
