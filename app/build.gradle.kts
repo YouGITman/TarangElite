@@ -13,8 +13,8 @@ android {
         applicationId = "com.tarang.elite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "4.1.0"
+        versionCode = 4
+        versionName = "4.2.0"
     }
 
     signingConfigs {
@@ -74,6 +74,7 @@ dependencies {
 
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.health.connect)
+    implementation(libs.gms.code.scanner)
 }
 
 

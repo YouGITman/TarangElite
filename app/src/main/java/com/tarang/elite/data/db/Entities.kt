@@ -164,3 +164,52 @@ data class ReminderEntity(
     val gentle: Boolean,
     val endDate: String?,
 )
+
+/**
+ * One food logged on a day. Nutrients are stored per 100 g (as labels and Open Food Facts give
+ * them) with the portion in [grams]; totals are worked out in code. Null = not known for this food.
+ */
+@Entity(tableName = "food_entries")
+data class FoodEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: String,
+    val meal: String,
+    val timestamp: Long,
+    val name: String,
+    val brand: String,
+    val barcode: String?,
+    val source: String,
+    val grams: Double,
+    val kcal100: Double,
+    val protein100: Double,
+    val carbs100: Double,
+    val fat100: Double,
+    val sugars100: Double?,
+    val satFat100: Double?,
+    val fibre100: Double?,
+    val salt100: Double?,
+    val potassiumMg100: Double?,
+    val calciumMg100: Double?,
+    val ironMg100: Double?,
+    val magnesiumMg100: Double?,
+    val vitCMg100: Double?,
+    val vitDUg100: Double?,
+)
+
+@Entity(tableName = "supplements")
+data class SupplementEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val dose: String,
+    val timing: String,
+    val notes: String,
+    val active: Boolean,
+    val sortOrder: Int,
+)
+
+@Entity(tableName = "supplement_logs", primaryKeys = ["date", "supplementId"])
+data class SupplementLogEntity(
+    val date: String,
+    val supplementId: Long,
+    val timestamp: Long,
+)

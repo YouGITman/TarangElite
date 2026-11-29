@@ -11,7 +11,7 @@ object MindContent {
         "💪 Time to build that body, Tarang. Champions are made when no one's watching.",
         "🔥 Those legs won't build themselves. Let's get after it!",
         "⚡ Remember: every rep is a vote for the person you're becoming.",
-        "🏆 48 is just a number. Your potential? Unlimited.",
+        "🏆 {age} is just a number. Your potential? Unlimited.",
         "💎 Pain is temporary. The pride of transformation lasts forever.",
         "🎯 Focus. Execute. Dominate. That's the formula.",
     )

@@ -83,6 +83,7 @@ class ProgressViewModel(
     private val tracking: TrackingRepository,
     health: HealthRepository,
     programme: ProgrammeRepository,
+    private val profile: com.tarang.elite.data.profile.ProfileRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<ProgressUiState> = combine(
@@ -105,13 +106,14 @@ class ProgressViewModel(
 
     fun addMetric(weightKg: Double, bodyFatPct: Double, muscleKg: Double) {
         viewModelScope.launch { tracking.addBodyMetric(weightKg, bodyFatPct, muscleKg) }
+        profile.save(profile.profile.value.copy(weightKg = weightKg, weightUpdatedAt = System.currentTimeMillis()))
     }
 }
 
 @Composable
 fun ProgressScreen() {
     val viewModel = appViewModel { app: TarangApp ->
-        ProgressViewModel(app.container.tracking, app.container.healthRepo, app.container.programme)
+        ProgressViewModel(app.container.tracking, app.container.healthRepo, app.container.programme, app.container.profile)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showEdit by remember { mutableStateOf(false) }

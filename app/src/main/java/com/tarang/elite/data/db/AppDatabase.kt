@@ -22,8 +22,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class,
         ScheduleDayEntity::class,
         ReminderEntity::class,
+        FoodEntryEntity::class,
+        SupplementEntity::class,
+        SupplementLogEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,6 +40,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun healthDao(): HealthDao
     abstract fun programmeDao(): ProgrammeDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun foodDao(): FoodDao
+    abstract fun supplementDao(): SupplementDao
 
     companion object {
         /**
@@ -97,9 +102,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4: food logging and supplements. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `food_entries` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `meal` TEXT NOT NULL, " +
+                        "`timestamp` INTEGER NOT NULL, `name` TEXT NOT NULL, `brand` TEXT NOT NULL, `barcode` TEXT, " +
+                        "`source` TEXT NOT NULL, `grams` REAL NOT NULL, `kcal100` REAL NOT NULL, `protein100` REAL NOT NULL, " +
+                        "`carbs100` REAL NOT NULL, `fat100` REAL NOT NULL, `sugars100` REAL, `satFat100` REAL, " +
+                        "`fibre100` REAL, `salt100` REAL, `potassiumMg100` REAL, `calciumMg100` REAL, `ironMg100` REAL, " +
+                        "`magnesiumMg100` REAL, `vitCMg100` REAL, `vitDUg100` REAL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `supplements` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `dose` TEXT NOT NULL, " +
+                        "`timing` TEXT NOT NULL, `notes` TEXT NOT NULL, `active` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `supplement_logs` (" +
+                        "`date` TEXT NOT NULL, `supplementId` INTEGER NOT NULL, `timestamp` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`date`, `supplementId`))"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tarang_elite.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

@@ -12,6 +12,8 @@ import com.tarang.elite.data.db.ScheduleDayEntity
 import com.tarang.elite.data.db.SyncedActivityEntity
 import com.tarang.elite.data.db.WorkoutWithExercises
 import com.tarang.elite.data.health.HcStatus
+import com.tarang.elite.data.profile.Profile
+import com.tarang.elite.data.profile.ProfileRepository
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
@@ -49,6 +51,7 @@ data class TodayUiState(
     val garminToday: List<SyncedActivityEntity> = emptyList(),
     val loggedToday: Set<String> = emptySet(),
     val fireMessage: String = "",
+    val profile: Profile = Profile(),
 )
 
 data class HcUiState(
@@ -62,6 +65,7 @@ class TodayViewModel(
     private val tracking: TrackingRepository,
     private val health: HealthRepository,
     programme: ProgrammeRepository,
+    profileRepo: ProfileRepository,
 ) : ViewModel() {
 
     private val today: LocalDate = LocalDate.now()
@@ -87,7 +91,7 @@ class TodayViewModel(
         health.activityDates(),
     ) { c, w, a -> Triple(c, w, a) }
 
-    private val plan = combine(programme.schedule(), programme.workouts()) { s, w -> s to w }
+    private val plan = combine(programme.schedule(), programme.workouts(), profileRepo.profile) { s, w, p -> Triple(s, w, p) }
 
     val uiState: StateFlow<TodayUiState> = combine(
         personal,
@@ -95,7 +99,7 @@ class TodayViewModel(
         activeDates,
         plan,
         tracking.workoutLogs(),
-    ) { (checkIn, water, meditation), (healthDays, activities), dates, (schedule, workouts), logs ->
+    ) { (checkIn, water, meditation), (healthDays, activities), dates, (schedule, workouts, profile), logs ->
         val todayHealth = healthDays.firstOrNull { it.date == today.toString() }
         val day = schedule.firstOrNull { it.dayOfWeek == today.dayOfWeek.value }
         val session = day?.let { d ->
@@ -105,7 +109,9 @@ class TodayViewModel(
                 gym = workouts.firstOrNull { it.workout.id == d.gymWorkoutId },
             )
         }
-        val messages = if (day?.dayKind == DayKind.REST) MindContent.trainerRest else MindContent.trainerWorkout
+        val age = profile.age()
+        val messages = (if (day?.dayKind == DayKind.REST) MindContent.trainerRest else MindContent.trainerWorkout)
+            .mapNotNull { m -> if ("{age}" in m) age?.let { m.replace("{age}", it.toString()) } else m }
 
         TodayUiState(
             loaded = true,
@@ -120,7 +126,8 @@ class TodayViewModel(
             todayHealth = todayHealth,
             garminToday = activities,
             loggedToday = logs.filter { it.date == today.toString() }.map { it.workoutName }.toSet(),
-            fireMessage = messages[today.dayOfYear % messages.size],
+            fireMessage = messages.getOrNull(today.dayOfYear % messages.size.coerceAtLeast(1)).orEmpty(),
+            profile = profile,
         )
     }.stateIn(
         scope = viewModelScope,

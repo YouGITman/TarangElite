@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -85,9 +86,10 @@ fun TodayScreen(
     onOpenBreathing: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenProfile: () -> Unit,
 ) {
     val viewModel = appViewModel { app: TarangApp ->
-        TodayViewModel(app.container.tracking, app.container.healthRepo, app.container.programme)
+        TodayViewModel(app.container.tracking, app.container.healthRepo, app.container.programme, app.container.profile)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hcState by viewModel.hcState.collectAsStateWithLifecycle()
@@ -109,7 +111,29 @@ fun TodayScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Header(state, onOpenReminders) }
+        item { Header(state, onOpenReminders, onOpenProfile) }
+        if (state.loaded && !state.profile.isComplete) {
+            item {
+                Surface(
+                    onClick = onOpenProfile,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Set up your profile", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                "Date of birth, height and weight calibrate your calories, protein and goals. Takes a minute.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
         item { RecoveryCard(state, onCheckIn = { showCheckIn = true }) }
         item {
             SessionCard(
@@ -147,7 +171,7 @@ fun TodayScreen(
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun Header(state: TodayUiState, onOpenReminders: () -> Unit) {
+private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfile: () -> Unit) {
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
@@ -160,7 +184,13 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("$greeting, Tarang", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                state.profile.firstName.ifBlank { null }?.let { "$greeting, $it" } ?: greeting,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+        IconButton(onClick = onOpenProfile) {
+            Icon(Icons.Rounded.AccountCircle, contentDescription = "Profile", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onOpenReminders) {
             Icon(

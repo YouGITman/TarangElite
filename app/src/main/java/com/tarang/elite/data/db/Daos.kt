@@ -177,3 +177,55 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun delete(id: Long)
 }
+
+@Dao
+interface FoodDao {
+    @Query("SELECT * FROM food_entries WHERE date = :date ORDER BY timestamp")
+    fun forDate(date: String): Flow<List<FoodEntryEntity>>
+
+    /** Most recent foods first, for quick re-adding. */
+    @Query("SELECT * FROM food_entries ORDER BY timestamp DESC LIMIT 200")
+    fun recent(): Flow<List<FoodEntryEntity>>
+
+    @Insert
+    suspend fun insert(entry: FoodEntryEntity): Long
+
+    @Query("UPDATE food_entries SET grams = :grams, meal = :meal WHERE id = :id")
+    suspend fun updatePortion(id: Long, grams: Double, meal: String)
+
+    @Query("DELETE FROM food_entries WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface SupplementDao {
+    @Query("SELECT * FROM supplements ORDER BY active DESC, sortOrder, name")
+    fun all(): Flow<List<SupplementEntity>>
+
+    @Query("SELECT COUNT(*) FROM supplements")
+    suspend fun count(): Int
+
+    @Upsert
+    suspend fun upsert(supplement: SupplementEntity): Long
+
+    @Insert
+    suspend fun insertAll(supplements: List<SupplementEntity>)
+
+    @Query("DELETE FROM supplements WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM supplement_logs WHERE supplementId = :id")
+    suspend fun deleteLogsFor(id: Long)
+
+    @Query("SELECT * FROM supplement_logs WHERE date = :date")
+    fun logsFor(date: String): Flow<List<SupplementLogEntity>>
+
+    @Query("SELECT * FROM supplement_logs WHERE date >= :since")
+    fun logsSince(since: String): Flow<List<SupplementLogEntity>>
+
+    @Upsert
+    suspend fun log(entry: SupplementLogEntity)
+
+    @Query("DELETE FROM supplement_logs WHERE date = :date AND supplementId = :id")
+    suspend fun unlog(date: String, id: Long)
+}

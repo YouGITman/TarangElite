@@ -29,6 +29,9 @@ jobs:
       - name: Build signed release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
+      - name: Dump Room schema (verification)
+        run: grep -rhoE 'CREATE TABLE IF NOT EXISTS `(food_entries|supplements|supplement_logs)`[^"]*' app/build/generated/ksp/ || true
+
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk TarangElite.apk
 

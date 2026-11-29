@@ -3,6 +3,8 @@ package com.tarang.elite.di
 import android.content.Context
 import com.tarang.elite.data.db.AppDatabase
 import com.tarang.elite.data.health.HealthConnectManager
+import com.tarang.elite.data.food.NutritionRepository
+import com.tarang.elite.data.profile.ProfileRepository
 import com.tarang.elite.data.reminders.ReminderScheduler
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.ProgrammeRepository
@@ -14,5 +16,7 @@ class AppContainer(context: Context) {
     val tracking: TrackingRepository = TrackingRepository(database)
     val healthRepo: HealthRepository = HealthRepository(healthConnect, database)
     val programme: ProgrammeRepository = ProgrammeRepository(database)
+    val profile: ProfileRepository = ProfileRepository(context.applicationContext)
+    val nutrition: NutritionRepository = NutritionRepository(context.applicationContext, database)
     val reminders: ReminderScheduler = ReminderScheduler(context.applicationContext, database)
 }

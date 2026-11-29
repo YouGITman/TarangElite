@@ -9,285 +9,582 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.tarang.elite.TarangApp
 import com.tarang.elite.data.content.NutritionLibrary
-import com.tarang.elite.data.content.DayKind
-import com.tarang.elite.data.content.dayKind
-import com.tarang.elite.data.repo.ProgrammeRepository
-import com.tarang.elite.ui.components.ScreenHeader
-import com.tarang.elite.ui.components.SectionLabel
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Restaurant
-import kotlinx.coroutines.flow.map
 import com.tarang.elite.data.db.BadFoodEntity
-import com.tarang.elite.data.repo.TrackingRepository
-import com.tarang.elite.ui.components.BrandToggle
+import com.tarang.elite.data.db.FoodEntryEntity
+import com.tarang.elite.data.db.SupplementEntity
+import com.tarang.elite.data.food.MealSlot
+import com.tarang.elite.domain.Goal
+import com.tarang.elite.domain.GoalKind
+import com.tarang.elite.domain.Nutrient
+import com.tarang.elite.domain.portion
 import com.tarang.elite.ui.components.ExpandableCard
+import com.tarang.elite.ui.components.ScreenHeader
 import com.tarang.elite.ui.components.SectionCard
+import com.tarang.elite.ui.components.SectionLabel
 import com.tarang.elite.ui.components.appViewModel
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
 import com.tarang.elite.ui.theme.Rose
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import com.tarang.elite.ui.theme.ScoreMid
+import com.tarang.elite.ui.theme.Violet
 import java.time.LocalDate
-
-class FuelViewModel(
-    private val tracking: TrackingRepository,
-    programme: ProgrammeRepository,
-) : ViewModel() {
-    val badFoods: StateFlow<List<BadFoodEntity>> = tracking.badFoods()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Whether today is a training day in the (editable) weekly plan. */
-    val trainingToday: StateFlow<Boolean> = programme.schedule()
-        .map { days ->
-            days.firstOrNull { it.dayOfWeek == LocalDate.now().dayOfWeek.value }?.dayKind != DayKind.REST
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
-    fun logBadFood(food: String) {
-        if (food.isBlank()) return
-        viewModelScope.launch { tracking.logBadFood(food.trim()) }
-    }
-}
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
-fun FuelScreen() {
-    val viewModel = appViewModel { app: TarangApp -> FuelViewModel(app.container.tracking, app.container.programme) }
+fun FuelScreen(onOpenProfile: () -> Unit) {
+    val viewModel = appViewModel { app: TarangApp ->
+        FuelViewModel(app.container.nutrition, app.container.programme, app.container.profile, app.container.tracking)
+    }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val flow by viewModel.addFlow.collectAsStateWithLifecycle()
+    val recent by viewModel.recentFoods.collectAsStateWithLifecycle()
     val badFoods by viewModel.badFoods.collectAsStateWithLifecycle()
-    val trainingToday by viewModel.trainingToday.collectAsStateWithLifecycle()
+    val allSupps by viewModel.allSupplements.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var managingSupps by remember { mutableStateOf(false) }
 
-    // -1 = follow today's plan until the toggle is used.
-    var override by rememberSaveable { mutableIntStateOf(-1) }
-    val dayIndex = if (override >= 0) override else if (trainingToday) 0 else 1
-    val isWorkoutDay = dayIndex == 0
-    val targets = if (isWorkoutDay) NutritionLibrary.workoutDayTargets else NutritionLibrary.restDayTargets
-    val meals = if (isWorkoutDay) NutritionLibrary.workoutDayMeals else NutritionLibrary.restDayMeals
+    fun scan() {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(context, options).startScan()
+            .addOnSuccessListener { code -> code.rawValue?.let(viewModel::lookup) }
+            .addOnFailureListener { viewModel.showError("The scanner couldn't start (${it.message ?: "Google Play services"}). Try search instead.") }
+    }
+
+    AddFoodSheet(
+        flow = flow,
+        recent = recent,
+        onSearch = viewModel::search,
+        onChoose = viewModel::choose,
+        onScan = { viewModel.close(); scan() },
+        onManual = viewModel::openManual,
+        onSavePortion = viewModel::savePortion,
+        onDismiss = viewModel::close,
+    )
+    if (managingSupps) {
+        SupplementManager(
+            supplements = allSupps,
+            onSave = viewModel::saveSupplement,
+            onDelete = viewModel::deleteSupplement,
+            onDismiss = { managingSupps = false },
+        )
+    }
+
+    val goals = state.goals.associateBy { it.nutrient }
+    val isToday = state.date == LocalDate.now()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             ScreenHeader(
                 "Fuel",
-                subtitle = if (trainingToday) "Training day today — eat for performance" else "Rest day today — eat for recovery",
+                subtitle = (if (state.trainingDay) "Training day" else "Rest day") +
+                    if (isToday) "" else " · " + state.date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)),
+                action = {
+                    Row {
+                        IconButton(onClick = { viewModel.shiftDate(-1) }) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous day")
+                        }
+                        IconButton(onClick = { viewModel.shiftDate(1) }, enabled = !isToday) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next day")
+                        }
+                    }
+                },
             )
         }
-        item {
-            BrandToggle(
-                options = listOf("Training day", "Rest day"),
-                selectedIndex = dayIndex,
-                onSelect = { override = it },
-            )
-        }
-        item {
-            SectionCard(title = "Daily targets", icon = Icons.Rounded.Restaurant) {
-                Row(Modifier.fillMaxWidth()) {
-                    MacroStat("Calories", targets.calories, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    MacroStat("Protein", targets.protein, Emerald, Modifier.weight(1f))
-                    MacroStat("Carbs", targets.carbs, Cyan, Modifier.weight(1f))
-                    MacroStat("Fat", targets.fat, Rose, Modifier.weight(1f))
+
+        if (!state.profileComplete) {
+            item {
+                Surface(
+                    onClick = onOpenProfile,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        "Goals are using defaults. Complete your profile to calibrate them to you →",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(14.dp),
+                    )
                 }
             }
         }
+
+        item { IntakeCard(state.totals.totals, goals) }
+
         item {
-            SectionLabel("${if (isWorkoutDay) "Training day" else "Rest day"} meal plan")
-        }
-        items(meals) { meal ->
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(meal.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            meal.time,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = Emerald.copy(alpha = 0.16f),
-                    ) {
-                        Text(
-                            meal.protein,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Emerald,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { scan() }, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Scan")
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(meal.items, style = MaterialTheme.typography.bodyMedium)
+                FilledTonalButton(onClick = viewModel::openSearch, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Search")
+                }
+            }
+        }
+
+        item {
+            NutrientGroupCard(
+                title = "Heart health",
+                icon = Icons.Rounded.Favorite,
+                accent = Rose,
+                nutrients = listOf(Nutrient.SALT, Nutrient.POTASSIUM, Nutrient.SAT_FAT, Nutrient.FIBRE, Nutrient.SUGARS),
+                totals = state.totals.totals,
+                known = state.totals.known,
+                foodCount = state.totals.foodCount,
+                goals = goals,
+            )
+        }
+
+        item {
+            ExpandableCard(title = "Micronutrients", subtitle = "From food only · supplements not included", accent = Violet) {
+                NutrientRows(
+                    listOf(Nutrient.CALCIUM, Nutrient.IRON, Nutrient.MAGNESIUM, Nutrient.VIT_C, Nutrient.VIT_D),
+                    state.totals.totals, state.totals.known, state.totals.foodCount, goals,
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    meal.notes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    "Packaged food labels rarely list vitamins and minerals, so these totals undercount. Treat them as a floor.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
+        item { SectionLabel("Food diary") }
         item {
-            SectionLabel("Food guide")
-        }
-        item {
-            ExpandableCard(title = "Good — eat regularly", accent = Emerald) {
-                NutritionLibrary.goodFoods.forEach { food ->
-                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(food.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                food.portion,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            food.protein?.let {
-                                Text(it, style = MaterialTheme.typography.titleSmall, color = Emerald)
-                            }
-                            Text(
-                                food.notes,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            ExpandableCard(title = "OK — in moderation", accent = MaterialTheme.colorScheme.primary) {
-                NutritionLibrary.okayFoods.forEach { food ->
-                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(food.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                food.portion,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            food.notes,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            ExpandableCard(title = "Limit these", accent = Rose) {
-                NutritionLibrary.avoidFoods.forEach { food ->
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        Text(food.name, style = MaterialTheme.typography.titleSmall, color = Rose)
-                        Text(
-                            food.reason,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            FoodDiary(
+                entries = state.entries,
+                onEdit = viewModel::editEntry,
+                onDelete = viewModel::delete,
+                onAdd = viewModel::openSearch,
+            )
         }
 
         item {
-            Spacer(Modifier.height(6.dp))
-            BadFoodLogger(
-                recent = badFoods,
-                onLog = viewModel::logBadFood,
+            SupplementsCard(
+                rows = state.supplements,
+                isToday = isToday,
+                onToggle = viewModel::setTaken,
+                onManage = { managingSupps = true },
+            )
+        }
+
+        item { SectionLabel("Plan & guide") }
+        item { MealPlanCard(state.trainingDay) }
+        item { FoodGuideCard() }
+        item { HonestyLog(badFoods, viewModel::logBadFood) }
+        item {
+            Text(
+                "Food data: Open Food Facts (openfoodfacts.org), free and open. Goals follow UK guidance and aren't medical advice.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
+/* ---------------------------------------------------------------------- */
+
 @Composable
-private fun MacroStat(label: String, value: String, colour: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleSmall, color = colour)
+private fun IntakeCard(totals: Map<Nutrient, Double>, goals: Map<Nutrient, Goal>) {
+    val kcal = totals[Nutrient.KCAL] ?: 0.0
+    val kcalGoal = goals[Nutrient.KCAL]?.amount ?: 2000.0
+    SectionCard {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${kcal.roundToInt()}", style = MaterialTheme.typography.displaySmall)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "/ ${kcalGoal.roundToInt()} kcal",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            val left = (kcalGoal - kcal).roundToInt()
+            Text(
+                if (left >= 0) "$left left" else "${-left} over",
+                style = MaterialTheme.typography.titleSmall,
+                color = if (left >= 0) Emerald else ScoreMid,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+        goals[Nutrient.KCAL]?.let {
+            Text(it.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(10.dp))
+        Bar((kcal / kcalGoal).toFloat(), MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(Nutrient.PROTEIN to Emerald, Nutrient.CARBS to Cyan, Nutrient.FAT to Rose).forEach { (n, colour) ->
+                val v = totals[n] ?: 0.0
+                val g = goals[n]?.amount ?: 1.0
+                Column(Modifier.weight(1f)) {
+                    Text(n.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${v.roundToInt()} / ${g.roundToInt()} g", style = MaterialTheme.typography.titleSmall, color = colour)
+                    Spacer(Modifier.height(4.dp))
+                    Bar((v / g).toFloat(), colour)
+                }
+            }
+        }
+        goals[Nutrient.PROTEIN]?.let {
+            Spacer(Modifier.height(8.dp))
+            Text("Protein goal: ${it.note}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Bar(fraction: Float, colour: Color) {
+    LinearProgressIndicator(
+        progress = { fraction.coerceIn(0f, 1f) },
+        color = colour,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth().height(6.dp),
+    )
+}
+
+@Composable
+private fun NutrientGroupCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    nutrients: List<Nutrient>,
+    totals: Map<Nutrient, Double>,
+    known: Map<Nutrient, Int>,
+    foodCount: Int,
+    goals: Map<Nutrient, Goal>,
+) {
+    SectionCard(title = title, icon = icon, accent = accent) {
+        NutrientRows(nutrients, totals, known, foodCount, goals)
+    }
+}
+
+/** Progress rows. Limits turn amber at 80% and red over 100%; targets fill green. */
+@Composable
+private fun NutrientRows(
+    nutrients: List<Nutrient>,
+    totals: Map<Nutrient, Double>,
+    known: Map<Nutrient, Int>,
+    foodCount: Int,
+    goals: Map<Nutrient, Goal>,
+) {
+    nutrients.forEachIndexed { i, n ->
+        val goal = goals[n] ?: return@forEachIndexed
+        val v = totals[n] ?: 0.0
+        val fraction = (v / goal.amount).toFloat()
+        val colour = when (goal.kind) {
+            GoalKind.TARGET -> Emerald
+            GoalKind.LIMIT -> when {
+                fraction > 1f -> Rose
+                fraction >= 0.8f -> ScoreMid
+                else -> Emerald
+            }
+        }
+        if (i > 0) Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(n.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                "${formatAmount(n, v)} ${if (goal.kind == GoalKind.LIMIT) "of max" else "of"} ${formatAmount(n, goal.amount)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = colour,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Bar(fraction, colour)
+        val k = known[n] ?: 0
+        val coverage = if (foodCount > 0 && k < foodCount) " · known for $k of $foodCount foods" else ""
         Text(
-            label,
+            goal.note + coverage,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
+/* ---------------------------------------------------------------------- */
+
 @Composable
-private fun BadFoodLogger(
-    recent: List<BadFoodEntity>,
-    onLog: (String) -> Unit,
+private fun FoodDiary(
+    entries: List<FoodEntryEntity>,
+    onEdit: (FoodEntryEntity) -> Unit,
+    onDelete: (Long) -> Unit,
+    onAdd: () -> Unit,
 ) {
-    var input by rememberSaveable { mutableStateOf("") }
-    SectionCard(title = "Honesty log", icon = Icons.Rounded.EditNote, accent = Rose) {
-        Text(
-            "Honesty is progress — log slips, no judgement.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("What did you eat?") },
-                singleLine = true,
+    SectionCard {
+        if (entries.isEmpty()) {
+            Text(
+                "Nothing logged yet. Scan a barcode or search to add food.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.width(10.dp))
-            Button(onClick = {
-                onLog(input)
-                input = ""
-            }) {
-                Text("Log")
+        }
+        MealSlot.entries.forEach { slot ->
+            val items = entries.filter { MealSlot.of(it.meal) == slot }
+            if (items.isEmpty()) return@forEach
+            val kcal = items.sumOf { it.portion()[Nutrient.KCAL] ?: 0.0 }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
+                Text(slot.label.uppercase(Locale.UK), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Text("${kcal.roundToInt()} kcal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items.forEach { e ->
+                val p = e.portion()
+                Surface(onClick = { onEdit(e) }, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${fmt1(e.grams)} g · ${(p[Nutrient.PROTEIN] ?: 0.0).roundToInt()} g protein" +
+                                    (p[Nutrient.SALT]?.let { " · ${String.format(Locale.UK, "%.1f", it)} g salt" } ?: ""),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("${(p[Nutrient.KCAL] ?: 0.0).roundToInt()}", style = MaterialTheme.typography.titleSmall)
+                        IconButton(onClick = { onDelete(e.id) }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
             }
         }
-        if (recent.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            recent.take(8).forEach { entry ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                ) {
+        TextButton(onClick = onAdd) {
+            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Add food")
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------- */
+
+@Composable
+private fun SupplementsCard(
+    rows: List<SupplementRow>,
+    isToday: Boolean,
+    onToggle: (Long, Boolean) -> Unit,
+    onManage: () -> Unit,
+) {
+    SectionCard(
+        title = if (isToday) "Supplements today" else "Supplements",
+        icon = Icons.Rounded.Medication,
+        accent = Violet,
+        trailing = { TextButton(onClick = onManage) { Text("Manage") } },
+    ) {
+        if (rows.isEmpty()) {
+            Text("No supplements yet. Tap Manage to add what you take.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        rows.forEach { r ->
+            val s = r.supplement
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Checkbox(checked = r.takenToday, onCheckedChange = { onToggle(s.id, it) })
+                Column(Modifier.weight(1f)) {
+                    Text(s.name, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        entry.food,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "${entry.date} ${entry.time}",
+                        listOf(s.dose, s.timing).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (s.notes.isNotBlank()) {
+                        Text(s.notes, style = MaterialTheme.typography.labelSmall, color = Violet)
+                    }
                 }
+                Text("${r.takenLast7}/7", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (rows.isNotEmpty()) {
+            Text(
+                "Right-hand number: days taken in the last week.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SupplementManager(
+    supplements: List<SupplementEntity>,
+    onSave: (SupplementEntity) -> Unit,
+    onDelete: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editing by remember { mutableStateOf<SupplementEntity?>(null) }
+    val current = editing
+    if (current != null) {
+        var name by rememberSaveable(current.id) { mutableStateOf(current.name) }
+        var dose by rememberSaveable(current.id) { mutableStateOf(current.dose) }
+        var timing by rememberSaveable(current.id) { mutableStateOf(current.timing) }
+        var notes by rememberSaveable(current.id) { mutableStateOf(current.notes) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (current.id == 0L) "Add supplement" else "Edit supplement") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(dose, { dose = it }, label = { Text("Dose, e.g. 1 tablet / 1000 IU") }, singleLine = true)
+                    OutlinedTextField(timing, { timing = it }, label = { Text("When, e.g. Morning") }, singleLine = true)
+                    OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") })
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
+                    onSave(current.copy(name = name.trim(), dose = dose.trim(), timing = timing.trim(), notes = notes.trim()))
+                    editing = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    if (current.id != 0L) {
+                        TextButton(onClick = {
+                            onDelete(current.id)
+                            editing = null
+                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    }
+                    TextButton(onClick = { editing = null }) { Text("Cancel") }
+                }
+            },
+        )
+        return
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your supplements") },
+        text = {
+            Column {
+                supplements.forEach { s ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.name, style = MaterialTheme.typography.titleSmall, color = if (s.active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (s.active) s.dose else "Paused", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { onSave(s.copy(active = !s.active)) }) { Text(if (s.active) "Pause" else "Resume") }
+                        TextButton(onClick = { editing = s }) { Text("Edit") }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                editing = SupplementEntity(0, "", "", "", "", true, (supplements.maxOfOrNull { it.sortOrder } ?: 0) + 1)
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+/* ---------------------------------------------------------------------- */
+
+@Composable
+private fun MealPlanCard(trainingDay: Boolean) {
+    val targets = if (trainingDay) NutritionLibrary.workoutDayTargets else NutritionLibrary.restDayTargets
+    val meals = if (trainingDay) NutritionLibrary.workoutDayMeals else NutritionLibrary.restDayMeals
+    ExpandableCard(
+        title = "${if (trainingDay) "Training" else "Rest"} day meal plan",
+        subtitle = "${targets.protein} protein · ${meals.size} meals",
+        accent = Emerald,
+    ) {
+        meals.forEach { meal ->
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Row {
+                    Text(meal.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(meal.protein, style = MaterialTheme.typography.labelMedium, color = Emerald)
+                }
+                Text(meal.time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(meal.items, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoodGuideCard() {
+    ExpandableCard(title = "Food guide", subtitle = "Eat often · in moderation · limit", accent = Cyan) {
+        Text("EAT REGULARLY", style = MaterialTheme.typography.labelMedium, color = Emerald)
+        NutritionLibrary.goodFoods.forEach { Text("${it.name} · ${it.portion}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp)) }
+        Spacer(Modifier.height(8.dp))
+        Text("IN MODERATION", style = MaterialTheme.typography.labelMedium, color = ScoreMid)
+        NutritionLibrary.okayFoods.forEach { Text("${it.name} · ${it.portion}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp)) }
+        Spacer(Modifier.height(8.dp))
+        Text("LIMIT", style = MaterialTheme.typography.labelMedium, color = Rose)
+        NutritionLibrary.avoidFoods.forEach { Text("${it.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp)) }
+    }
+}
+
+@Composable
+private fun HonestyLog(recent: List<BadFoodEntity>, onLog: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    SectionCard(title = "Honesty log", icon = Icons.Rounded.EditNote, accent = Rose) {
+        Text("Log slips, no judgement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(input, { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("What did you have?") }, singleLine = true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { onLog(input); input = "" }) { Text("Log") }
+        }
+        recent.take(5).forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text(e.food, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("${e.date} ${e.time}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

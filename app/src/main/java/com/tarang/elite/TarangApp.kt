@@ -23,6 +23,7 @@ class TarangApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         appScope.launch { container.programme.ensureSeeded() }
+        appScope.launch { container.nutrition.ensureSupplementsSeeded() }
         com.tarang.elite.data.reminders.ReminderNotifications.ensureChannels(this)
         appScope.launch { container.reminders.rescheduleAll() }
 

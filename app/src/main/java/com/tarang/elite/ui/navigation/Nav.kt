@@ -35,6 +35,7 @@ import com.tarang.elite.ui.mind.BreathingScreen
 import com.tarang.elite.ui.mind.MindScreen
 import com.tarang.elite.ui.progress.ProgressScreen
 import com.tarang.elite.ui.reminders.RemindersScreen
+import com.tarang.elite.ui.profile.ProfileScreen
 import com.tarang.elite.ui.today.TodayScreen
 import com.tarang.elite.ui.train.TrainScreen
 import com.tarang.elite.ui.workout.WorkoutEditorScreen
@@ -119,6 +120,7 @@ fun RootScaffold() {
                     onOpenBreathing = { navController.navigate("breathing") },
                     onOpenPlan = { navController.navigateToTab("train") },
                     onOpenReminders = { navController.navigate("reminders") },
+                    onOpenProfile = { navController.navigate("profile") },
                 )
             }
             composable("train") {
@@ -128,7 +130,8 @@ fun RootScaffold() {
                     onNewWorkout = { navController.navigate("newWorkout") },
                 )
             }
-            composable("fuel") { FuelScreen() }
+            composable("fuel") { FuelScreen(onOpenProfile = { navController.navigate("profile") }) }
+            composable("profile") { ProfileScreen(onDone = { navController.popBackStack() }) }
             composable("mind") {
                 MindScreen(onOpenBreathing = { navController.navigate("breathing") })
             }
