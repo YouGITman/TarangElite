@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,13 +69,77 @@ class BreathingViewModel(private val tracking: TrackingRepository) : ViewModel()
     }
 }
 
-private enum class BreathPhase(val label: String, val seconds: Int) {
-    READY("Ready when you are", 0),
-    INHALE("Inhale through your nose", 4),
-    HOLD("Hold", 7),
-    EXHALE("Exhale through your mouth", 8),
+private data class BreathStep(val label: String, val seconds: Int, val orb: Float)
+
+/** Each pattern has one job. Orb size: 0.55 = empty lungs, 1.0 = full. */
+private enum class BreathPattern(
+    val title: String,
+    val purpose: String,
+    val steps: List<BreathStep>,
+    val targetCycles: Int,
+) {
+    SIGH(
+        "Quick reset",
+        "Physiological sigh: the fastest way to drop stress. Two inhales, one long exhale. About a minute.",
+        listOf(
+            BreathStep("Inhale through your nose", 2, 0.85f),
+            BreathStep("Top up: one more sip of air", 1, 1f),
+            BreathStep("Long, slow exhale through your mouth", 6, 0.55f),
+        ),
+        6,
+    ),
+    BOX(
+        "Focus",
+        "Box breathing: steadies you before a big call, pitch or decision.",
+        listOf(
+            BreathStep("Inhale", 4, 1f),
+            BreathStep("Hold", 4, 1f),
+            BreathStep("Exhale", 4, 0.55f),
+            BreathStep("Hold empty", 4, 0.55f),
+        ),
+        6,
+    ),
+    BALANCE(
+        "Balance",
+        "Coherent breathing, 5 in and 5 out. Good for HRV and a calm baseline. Try 5 minutes.",
+        listOf(
+            BreathStep("Inhale", 5, 1f),
+            BreathStep("Exhale", 5, 0.55f),
+        ),
+        30,
+    ),
+    ENERGISE(
+        "Energise",
+        "Short, lifting breaths before training. Stop if you feel light-headed.",
+        listOf(
+            BreathStep("Big inhale", 4, 1f),
+            BreathStep("Hold at the top", 2, 1f),
+            BreathStep("Sharp exhale", 2, 0.55f),
+        ),
+        10,
+    ),
+    RECOVER(
+        "Cool down",
+        "Longer exhales switch you into recovery after a session.",
+        listOf(
+            BreathStep("Inhale through your nose", 4, 1f),
+            BreathStep("Slow exhale", 6, 0.55f),
+        ),
+        12,
+    ),
+    SLEEP(
+        "Sleep",
+        "4-7-8 for bedtime or a 3am wake-up. Don't check the clock.",
+        listOf(
+            BreathStep("Inhale through your nose", 4, 1f),
+            BreathStep("Hold", 7, 1f),
+            BreathStep("Exhale through your mouth", 8, 0.55f),
+        ),
+        8,
+    ),
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BreathingScreen(onBack: () -> Unit) {
     val viewModel = appViewModel { app: TarangApp ->
@@ -80,30 +148,36 @@ fun BreathingScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val vibrator = remember { vibratorFor(context) }
 
+    var pattern by remember { mutableStateOf(BreathPattern.SIGH) }
     var running by remember { mutableStateOf(false) }
-    var phase by remember { mutableStateOf(BreathPhase.READY) }
+    var stepLabel by remember { mutableStateOf("Ready when you are") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var cycles by remember { mutableIntStateOf(0) }
     val scale = remember { Animatable(0.6f) }
 
-    LaunchedEffect(running) {
+    LaunchedEffect(running, pattern) {
         if (!running) return@LaunchedEffect
         while (isActive) {
-            phase = BreathPhase.INHALE
-            tick(vibrator)
-            launch { scale.animateTo(1f, tween(4_000, easing = LinearOutSlowInEasing)) }
-            countdown(BreathPhase.INHALE.seconds) { secondsLeft = it }
-
-            phase = BreathPhase.HOLD
-            tick(vibrator)
-            countdown(BreathPhase.HOLD.seconds) { secondsLeft = it }
-
-            phase = BreathPhase.EXHALE
-            tick(vibrator)
-            launch { scale.animateTo(0.55f, tween(8_000, easing = FastOutSlowInEasing)) }
-            countdown(BreathPhase.EXHALE.seconds) { secondsLeft = it }
-
+            for (step in pattern.steps) {
+                stepLabel = step.label
+                tick(vibrator)
+                launch {
+                    scale.animateTo(
+                        step.orb,
+                        tween(step.seconds * 1_000, easing = if (step.orb > scale.value) LinearOutSlowInEasing else FastOutSlowInEasing),
+                    )
+                }
+                countdown(step.seconds) { secondsLeft = it }
+            }
             cycles++
+            if (cycles == pattern.targetCycles) {
+                // Calm reward: a softer double pulse and a word of praise, then keep going if they want.
+                celebrate(vibrator)
+                stepLabel = "Set complete. Carry on or finish."
+                secondsLeft = 0
+                running = false
+                break
+            }
         }
     }
 
@@ -120,8 +194,36 @@ fun BreathingScreen(onBack: () -> Unit) {
             }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
-            Text("4-7-8 breathing", style = MaterialTheme.typography.titleLarge)
+            Text("Breathing", style = MaterialTheme.typography.titleLarge)
         }
+
+        FlowRow(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BreathPattern.entries.forEach { p ->
+                FilterChip(
+                    selected = pattern == p,
+                    onClick = {
+                        if (pattern != p) {
+                            viewModel.saveCycles(cycles)
+                            running = false
+                            cycles = 0
+                            secondsLeft = 0
+                            stepLabel = "Ready when you are"
+                            pattern = p
+                        }
+                    },
+                    label = { Text(p.title) },
+                )
+            }
+        }
+        Text(
+            pattern.purpose,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+        )
 
         Column(
             modifier = Modifier
@@ -130,11 +232,10 @@ fun BreathingScreen(onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // The orb
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
-                        .size(280.dp)
+                        .size(260.dp)
                         .graphicsLayer {
                             scaleX = scale.value
                             scaleY = scale.value
@@ -150,33 +251,29 @@ fun BreathingScreen(onBack: () -> Unit) {
                             ),
                         ),
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (running && secondsLeft > 0) {
-                        Text(
-                            "$secondsLeft",
-                            style = MaterialTheme.typography.displayLarge,
-                        )
-                    } else {
-                        Text("🌬️", style = MaterialTheme.typography.displaySmall)
-                    }
+                if (running && secondsLeft > 0) {
+                    Text("$secondsLeft", style = MaterialTheme.typography.displayLarge)
+                } else {
+                    Text("🌬️", style = MaterialTheme.typography.displaySmall)
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
-                phase.label,
+                stepLabel,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Violet,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (cycles == 0) "Aim for 4–8 cycles. Phone buzzes at each phase."
-                else "Cycles completed: $cycles",
+                if (cycles == 0) "Aim for ${pattern.targetCycles} rounds. Your phone buzzes at each step."
+                else "Round $cycles of ${pattern.targetCycles}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(32.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = { running = !running },
@@ -199,7 +296,7 @@ fun BreathingScreen(onBack: () -> Unit) {
                     Text("Finish")
                 }
             }
-            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.height(48.dp))
         }
     }
 }
@@ -214,6 +311,13 @@ private suspend fun countdown(seconds: Int, onTick: (Int) -> Unit) {
 private fun tick(vibrator: Vibrator?) {
     try {
         vibrator?.vibrate(VibrationEffect.createOneShot(45, 120))
+    } catch (_: Exception) {
+    }
+}
+
+private fun celebrate(vibrator: Vibrator?) {
+    try {
+        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 120, 90), intArrayOf(0, 90, 0, 140), -1))
     } catch (_: Exception) {
     }
 }

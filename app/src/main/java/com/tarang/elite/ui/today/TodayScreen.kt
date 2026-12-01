@@ -75,7 +75,10 @@ import com.tarang.elite.ui.components.ProgressRing
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.SectionLabel
 import com.tarang.elite.ui.components.StatChip
+import com.tarang.elite.ui.components.Praise
 import com.tarang.elite.ui.components.appViewModel
+import com.tarang.elite.ui.weather.WeatherCard
+import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.components.kindColor
 import com.tarang.elite.ui.components.kindIcon
 import com.tarang.elite.ui.components.placeColor
@@ -112,6 +115,7 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hcState by viewModel.hcState.collectAsStateWithLifecycle()
     var showCheckIn by remember { mutableStateOf(false) }
+    val feedback = rememberFeedback()
     var metricSheet by remember { mutableStateOf<Metric?>(null) }
     var workoutSheet by remember { mutableStateOf<SyncedActivityEntity?>(null) }
     metricSheet?.let { MetricDetailSheet(it, onDismiss = { metricSheet = null }) }
@@ -124,7 +128,10 @@ fun TodayScreen(
     if (showCheckIn) {
         CheckInSheet(
             onDismiss = { showCheckIn = false },
-            onSave = { mood, energy, stress, note -> viewModel.saveCheckIn(mood, energy, stress, note) },
+            onSave = { mood, energy, stress, note ->
+                viewModel.saveCheckIn(mood, energy, stress, note)
+                feedback.success(Praise.checkIn.random())
+            },
         )
     }
 
@@ -161,7 +168,10 @@ fun TodayScreen(
             SessionCard(
                 state = state,
                 onOpenWorkout = onOpenWorkout,
-                onMarkAttended = { state.session?.day?.let(viewModel::markClassAttended) },
+                onMarkAttended = {
+                    state.session?.day?.let(viewModel::markClassAttended)
+                    feedback.success(Praise.classDone.random())
+                },
                 onOpenPlan = onOpenPlan,
                 onOpenActivity = { workoutSheet = it },
             )
@@ -176,13 +186,33 @@ fun TodayScreen(
             )
         }
         item { SectionLabel("Daily habits") }
-        item { WaterCard(state.waterMl, state.waterTarget, onAdd = viewModel::addWater) }
+        item { WeatherCard() }
+        item {
+            WaterCard(state.waterMl, state.waterTarget, onAdd = { amount ->
+                viewModel.addWater(amount)
+                val before = state.waterMl
+                when {
+                    amount < 0 -> feedback.tap()
+                    before < state.waterTarget.ml && before + amount >= state.waterTarget.ml ->
+                        feedback.milestone(Praise.waterGoal.random())
+                    else -> feedback.success(Praise.water.random())
+                }
+            })
+        }
         item {
             MeditationRow(
                 morningDone = state.meditation?.morning == true,
                 eveningDone = state.meditation?.evening == true,
-                onMorning = { viewModel.toggleMorningMeditation(state.meditation?.morning == true) },
-                onEvening = { viewModel.toggleEveningMeditation(state.meditation?.evening == true) },
+                onMorning = {
+                    val wasDone = state.meditation?.morning == true
+                    viewModel.toggleMorningMeditation(wasDone)
+                    if (!wasDone) feedback.success(Praise.meditation.random()) else feedback.tap()
+                },
+                onEvening = {
+                    val wasDone = state.meditation?.evening == true
+                    viewModel.toggleEveningMeditation(wasDone)
+                    if (!wasDone) feedback.success(Praise.meditation.random()) else feedback.tap()
+                },
                 onBreathe = onOpenBreathing,
             )
         }
@@ -649,7 +679,6 @@ private fun GarminSection(
 
 @Composable
 private fun WaterCard(waterMl: Int, target: WaterTarget, onAdd: (Int) -> Unit) {
-    val haptics = LocalHapticFeedback.current
     val progress = waterMl / target.ml.toFloat()
     val done = waterMl >= target.ml
     SectionCard {
@@ -686,10 +715,7 @@ private fun WaterCard(waterMl: Int, target: WaterTarget, onAdd: (Int) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(250, 500, 750).forEach { amount ->
                 OutlinedButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onAdd(amount)
-                    },
+                    onClick = { onAdd(amount) },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("+$amount", color = Cyan)

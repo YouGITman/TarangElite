@@ -42,6 +42,7 @@ import com.tarang.elite.data.db.WorkoutLogEntity
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.ui.components.SectionCard
+import com.tarang.elite.ui.components.LineChart
 import com.tarang.elite.ui.components.Sparkline
 import com.tarang.elite.ui.components.appViewModel
 import com.tarang.elite.ui.components.scoreColor
@@ -149,11 +150,17 @@ fun ProgressScreen() {
         if (state.metrics.size >= 2) {
             item {
                 SectionCard(title = "Weight trend", icon = Icons.Rounded.Timeline) {
-                    Sparkline(
-                        values = state.metrics.map { it.weightKg.toFloat() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(90.dp),
+                    val m = state.metrics
+                    val t0 = m.first().timestamp
+                    val span = (m.last().timestamp - t0).toFloat().coerceAtLeast(1f)
+                    val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.UK)
+                    fun label(ts: Long) = java.time.Instant.ofEpochMilli(ts)
+                        .atZone(java.time.ZoneId.systemDefault()).format(dayFmt)
+                    LineChart(
+                        points = m.map { ((it.timestamp - t0) / span) to it.weightKg.toFloat() },
+                        color = MaterialTheme.colorScheme.primary,
+                        xLabels = listOf(label(t0), label(m.last().timestamp)),
+                        yUnit = "Weight (kg)",
                     )
                 }
             }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
+import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.settings.SettingsScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,7 @@ private val topRoutes = topTabs.map { it.route }.toSet()
 @Composable
 fun RootScaffold() {
     val navController = rememberNavController()
+    val feedback = rememberFeedback()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hierarchy?.any { it.route in topRoutes } == true
@@ -105,9 +107,12 @@ fun RootScaffold() {
                             ?.any { it.route == tab.route } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { navController.navigateToTab(tab.route) },
+                            onClick = {
+                                if (!selected) feedback.tap()
+                                navController.navigateToTab(tab.route)
+                            },
                             icon = {
-                                val iconScale by animateFloatAsState(if (selected) 1.12f else 1f, label = "navIcon")
+                                val iconScale by animateFloatAsState(if (selected) 1.08f else 1f, label = "navIcon")
                                 Icon(
                                     if (selected) tab.selectedIcon else tab.icon,
                                     contentDescription = tab.label,
@@ -122,9 +127,9 @@ fun RootScaffold() {
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                indicatorColor = MaterialTheme.colorScheme.primary,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),

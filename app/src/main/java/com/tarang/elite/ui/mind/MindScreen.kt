@@ -39,7 +39,9 @@ import com.tarang.elite.ui.components.ScreenHeader
 import com.tarang.elite.ui.components.SectionLabel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Handshake
+import com.tarang.elite.ui.components.Praise
 import com.tarang.elite.ui.components.appViewModel
+import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
 import com.tarang.elite.ui.theme.Violet
@@ -68,6 +70,7 @@ class MindViewModel(private val tracking: TrackingRepository) : ViewModel() {
 fun MindScreen(onOpenBreathing: () -> Unit) {
     val viewModel = appViewModel { app: TarangApp -> MindViewModel(app.container.tracking) }
     val meditation by viewModel.meditation.collectAsStateWithLifecycle()
+    val feedback = rememberFeedback()
 
     var quoteIndex by rememberSaveable { mutableIntStateOf(0) }
     var storyIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -91,9 +94,9 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                     Text("🌬️", style = MaterialTheme.typography.displaySmall)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("4-7-8 breathing", style = MaterialTheme.typography.titleLarge, color = Violet)
+                        Text("Breathing", style = MaterialTheme.typography.titleLarge, color = Violet)
                         Text(
-                            "A slow exhale that drops your heart rate — before bed or a big moment.",
+                            "Six patterns: quick reset, focus, balance, energise, cool down and sleep.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -109,7 +112,11 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                 guide = MindContent.morningMeditation,
                 emoji = "🌅",
                 done = meditation?.morning == true,
-                onToggle = { viewModel.setMorning(meditation?.morning != true) },
+                onToggle = {
+                    val nowDone = meditation?.morning != true
+                    viewModel.setMorning(nowDone)
+                    if (nowDone) feedback.success(Praise.meditation.random()) else feedback.tap()
+                },
             )
         }
         item {
@@ -117,7 +124,11 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                 guide = MindContent.eveningMeditation,
                 emoji = "🌙",
                 done = meditation?.evening == true,
-                onToggle = { viewModel.setEvening(meditation?.evening != true) },
+                onToggle = {
+                    val nowDone = meditation?.evening != true
+                    viewModel.setEvening(nowDone)
+                    if (nowDone) feedback.success(Praise.meditation.random()) else feedback.tap()
+                },
             )
         }
 

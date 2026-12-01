@@ -57,7 +57,9 @@ import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.ui.components.AnimatedCheckCircle
 import com.tarang.elite.ui.components.ConfettiOverlay
 import com.tarang.elite.ui.components.PlaceBadge
+import com.tarang.elite.ui.components.Praise
 import com.tarang.elite.ui.components.appViewModel
+import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.components.rememberConfettiState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -109,6 +111,7 @@ fun WorkoutScreen(
     val viewModel = appViewModel(key = "workout_$workoutId") { app: TarangApp ->
         WorkoutViewModel(app.container.tracking, app.container.programme, workoutId)
     }
+    val feedback = rememberFeedback()
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val doneIds by viewModel.doneIds.collectAsStateWithLifecycle()
     val confetti = rememberConfettiState()
@@ -154,6 +157,7 @@ fun WorkoutScreen(
                             onClick = {
                                 w?.let { viewModel.complete(it.workout.name, completedCount, exercises.size) }
                                 confetti.burst()
+                                feedback.milestone("Session complete. Another one banked.")
                                 celebration = MindContent.trainerCompleted.random()
                             },
                             enabled = completedCount > 0,
@@ -220,7 +224,11 @@ fun WorkoutScreen(
                             index = index + 1,
                             exercise = exercise,
                             done = exercise.id in doneIds,
-                            onToggle = { viewModel.toggle(exercise.id, exercise.id in doneIds) },
+                            onToggle = {
+                                val wasDone = exercise.id in doneIds
+                                viewModel.toggle(exercise.id, wasDone)
+                                if (!wasDone) feedback.success(Praise.exercise.random()) else feedback.tap()
+                            },
                         )
                     }
                 }

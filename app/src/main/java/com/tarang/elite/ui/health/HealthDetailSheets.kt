@@ -50,6 +50,8 @@ import com.tarang.elite.data.health.SleepStage
 import com.tarang.elite.data.health.WorkoutDetail
 import com.tarang.elite.data.health.sourceName
 import com.tarang.elite.ui.components.BarChart
+import com.tarang.elite.ui.components.shortDate
+import com.tarang.elite.ui.components.dayAxisLabels
 import com.tarang.elite.ui.components.Hypnogram
 import com.tarang.elite.ui.components.LineChart
 import com.tarang.elite.ui.components.stageColor
@@ -174,6 +176,7 @@ private fun StepsContent(hourly: List<Long>?, history: List<DailyHealthEntity>, 
         values = hourly.map { it.toFloat() },
         color = Emerald,
         axisLabels = (0 until 24).map { if (it % 6 == 0) String.format(Locale.UK, "%02d", it) else "" },
+        yUnit = "Steps per hour",
     )
     if (total > 0) {
         val peak = hourly.indices.maxBy { hourly[it] }
@@ -195,6 +198,8 @@ private fun StepsContent(hourly: List<Long>?, history: List<DailyHealthEntity>, 
             color = Emerald,
             highlightIndex = days.indexOfFirst { it.date == date.toString() }.takeIf { it >= 0 },
             targetLine = 10_000f,
+            axisLabels = dayAxisLabels(days.map { it.date }),
+            yUnit = "Steps per day",
         )
         val avg = days.mapNotNull { it.steps }.average()
         if (!avg.isNaN()) Text(String.format(Locale.UK, "Average %,d a day", avg.roundToInt()), style = MaterialTheme.typography.bodySmall)
@@ -243,7 +248,13 @@ private fun SleepContent(result: Result<SleepDetail?>?, history: List<DailyHealt
     val nights = history.filter { it.sleepMinutes != null }.takeLast(14)
     if (nights.size >= 2) {
         Caption("Last ${nights.size} nights · line = 8 h")
-        BarChart(values = nights.map { (it.sleepMinutes ?: 0) / 60f }, color = Violet, targetLine = 8f)
+        BarChart(
+            values = nights.map { (it.sleepMinutes ?: 0) / 60f },
+            color = Violet,
+            targetLine = 8f,
+            axisLabels = dayAxisLabels(nights.map { it.date }),
+            yUnit = "Hours asleep",
+        )
     }
 }
 
@@ -275,12 +286,12 @@ private fun HeartContent(
         else -> {
             val start = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val dayMs = 24 * 3600_000f
-            LineChart(hr.map { ((it.time.toEpochMilli() - start) / dayMs) to it.bpm.toFloat() }, Rose)
-            Row(Modifier.fillMaxWidth()) {
-                listOf("00", "06", "12", "18", "24").forEach {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                }
-            }
+            LineChart(
+                hr.map { ((it.time.toEpochMilli() - start) / dayMs) to it.bpm.toFloat() },
+                Rose,
+                xLabels = listOf("00:00", "06:00", "12:00", "18:00", "24:00"),
+                yUnit = "Heart rate (bpm)",
+            )
             Text(
                 "Lowest ${hr.minOf { it.bpm }} · highest ${hr.maxOf { it.bpm }} bpm · ${hr.size} readings",
                 style = MaterialTheme.typography.bodySmall,
@@ -290,13 +301,23 @@ private fun HeartContent(
     val rhr = history.filter { it.restingHr != null }.takeLast(14)
     if (rhr.size >= 2) {
         Caption("Resting heart rate · last ${rhr.size} days")
-        LineChart(rhr.mapIndexed { i, d -> (i / (rhr.size - 1f)) to d.restingHr!!.toFloat() }, Rose)
+        LineChart(
+            rhr.mapIndexed { i, d -> (i / (rhr.size - 1f)) to d.restingHr!!.toFloat() },
+            Rose,
+            xLabels = listOf(shortDate(rhr.first().date), shortDate(rhr.last().date)),
+            yUnit = "Resting HR (bpm)",
+        )
         Text("Lower is generally better; a rise of 5+ bpm can mean you're under-recovered or getting ill.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val hrvDays = history.filter { it.hrvMs != null }.takeLast(14)
     if (hrvDays.size >= 2) {
         Caption("HRV · last ${hrvDays.size} days")
-        LineChart(hrvDays.mapIndexed { i, d -> (i / (hrvDays.size - 1f)) to d.hrvMs!!.toFloat() }, Cyan)
+        LineChart(
+            hrvDays.mapIndexed { i, d -> (i / (hrvDays.size - 1f)) to d.hrvMs!!.toFloat() },
+            Cyan,
+            xLabels = listOf(shortDate(hrvDays.first().date), shortDate(hrvDays.last().date)),
+            yUnit = "HRV (ms)",
+        )
         Text("Compare with your own baseline, not other people's. A sustained drop is a recovery warning.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else if (hrv != null && hrv.isEmpty()) {
         Text(
@@ -386,7 +407,13 @@ fun WorkoutDetailSheet(uid: String, fallbackTitle: String, onDismiss: () -> Unit
                 Caption("Heart rate")
                 val start = w.start.toEpochMilli()
                 val span = (w.end.toEpochMilli() - start).toFloat().coerceAtLeast(1f)
-                LineChart(w.heartRate.map { ((it.time.toEpochMilli() - start) / span) to it.bpm.toFloat() }, Rose)
+                val mins = (span / 60_000f).roundToInt()
+                LineChart(
+                    w.heartRate.map { ((it.time.toEpochMilli() - start) / span) to it.bpm.toFloat() },
+                    Rose,
+                    xLabels = listOf("0 min", "${mins / 2} min", "$mins min"),
+                    yUnit = "Heart rate (bpm)",
+                )
                 HeartZones(w.heartRate, w.end, profile.age())
             } else if (!w.hrPermission) {
                 OutlinedButton(onClick = { permissionLauncher.launch(app.container.healthConnect.permissionsToRequest) }) {

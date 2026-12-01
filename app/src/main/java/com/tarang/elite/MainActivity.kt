@@ -5,7 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.tarang.elite.ui.components.FeedbackHost
 import com.tarang.elite.ui.navigation.RootScaffold
+import com.tarang.elite.ui.welcome.WelcomeOverlay
 import com.tarang.elite.ui.theme.TarangTheme
 import kotlinx.coroutines.launch
 
@@ -16,7 +21,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             TarangTheme {
-                RootScaffold()
+                Box(Modifier.fillMaxSize()) {
+                    FeedbackHost { RootScaffold() }
+                    WelcomeOverlay()
+                }
             }
         }
     }

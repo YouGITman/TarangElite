@@ -76,7 +76,9 @@ import com.tarang.elite.ui.components.ExpandableCard
 import com.tarang.elite.ui.components.ScreenHeader
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.SectionLabel
+import com.tarang.elite.ui.components.Praise
 import com.tarang.elite.ui.components.appViewModel
+import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
 import com.tarang.elite.ui.theme.Rose
@@ -96,6 +98,7 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val feedback = rememberFeedback()
     val flow by viewModel.addFlow.collectAsStateWithLifecycle()
     val recent by viewModel.recentFoods.collectAsStateWithLifecycle()
     val badFoods by viewModel.badFoods.collectAsStateWithLifecycle()
@@ -149,7 +152,10 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         onChoose = viewModel::choose,
         onScan = { viewModel.close(); scan() },
         onManual = viewModel::openManual,
-        onSavePortion = viewModel::savePortion,
+        onSavePortion = { portion, grams, meal ->
+            viewModel.savePortion(portion, grams, meal)
+            feedback.success(Praise.food.random())
+        },
         onDismiss = viewModel::close,
         onOpenDescribe = viewModel::openDescribe,
         onDescribe = viewModel::describe,
@@ -283,7 +289,10 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
             SupplementsCard(
                 rows = state.supplements,
                 isToday = isToday,
-                onToggle = viewModel::setTaken,
+                onToggle = { id, taken ->
+                    viewModel.setTaken(id, taken)
+                    if (taken) feedback.success(Praise.supplement.random()) else feedback.tap()
+                },
                 onManage = { managingSupps = true },
             )
         }
@@ -291,7 +300,12 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         item { SectionLabel("Plan & guide") }
         item { MealPlanCard(state.trainingDay) }
         item { FoodGuideCard() }
-        item { HonestyLog(badFoods, viewModel::logBadFood) }
+        item {
+            HonestyLog(badFoods) {
+                viewModel.logBadFood(it)
+                feedback.success(Praise.honesty.random())
+            }
+        }
         item {
             Text(
                 "Food data: Open Food Facts (openfoodfacts.org), free and open. Goals follow UK guidance and aren't medical advice.",
