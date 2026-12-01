@@ -7,11 +7,21 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.SelfImprovement
-import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.unit.dp
+import com.tarang.elite.ui.settings.SettingsScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -45,18 +55,20 @@ import com.tarang.elite.ui.workout.WorkoutEditorScreen
 import com.tarang.elite.ui.workout.WorkoutScreen
 import androidx.navigation.NavHostController
 
+/** One icon family throughout: filled when selected, outlined when not. */
 private data class TopTab(
     val route: String,
     val label: String,
+    val selectedIcon: ImageVector,
     val icon: ImageVector,
 )
 
 private val topTabs = listOf(
-    TopTab("today", "Today", Icons.Rounded.Today),
-    TopTab("train", "Train", Icons.Rounded.FitnessCenter),
-    TopTab("fuel", "Fuel", Icons.Rounded.Restaurant),
-    TopTab("mind", "Mind", Icons.Rounded.SelfImprovement),
-    TopTab("progress", "Progress", Icons.Rounded.Insights),
+    TopTab("today", "Today", Icons.Rounded.WbSunny, Icons.Outlined.WbSunny),
+    TopTab("train", "Train", Icons.Rounded.FitnessCenter, Icons.Outlined.FitnessCenter),
+    TopTab("fuel", "Fuel", Icons.Rounded.Restaurant, Icons.Outlined.Restaurant),
+    TopTab("mind", "Mind", Icons.Rounded.SelfImprovement, Icons.Outlined.SelfImprovement),
+    TopTab("progress", "Progress", Icons.AutoMirrored.Rounded.TrendingUp, Icons.AutoMirrored.Outlined.TrendingUp),
 )
 
 private val topRoutes = topTabs.map { it.route }.toSet()
@@ -94,7 +106,14 @@ fun RootScaffold() {
                         NavigationBarItem(
                             selected = selected,
                             onClick = { navController.navigateToTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            icon = {
+                                val iconScale by animateFloatAsState(if (selected) 1.12f else 1f, label = "navIcon")
+                                Icon(
+                                    if (selected) tab.selectedIcon else tab.icon,
+                                    contentDescription = tab.label,
+                                    modifier = Modifier.size(26.dp).scale(iconScale),
+                                )
+                            },
                             label = {
                                 Text(
                                     tab.label,
@@ -137,6 +156,15 @@ fun RootScaffold() {
                     onOpenPlan = { navController.navigateToTab("train") },
                     onOpenReminders = { navController.navigate("reminders") },
                     onOpenProfile = { navController.navigate("profile") },
+                    onOpenSettings = { navController.navigate("settings") },
+                )
+            }
+            composable("settings") {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenProfile = { navController.navigate("profile") },
+                    onOpenReminders = { navController.navigate("reminders") },
+                    onOpenCoach = { navController.navigate("coach/today") },
                 )
             }
             composable("train") {

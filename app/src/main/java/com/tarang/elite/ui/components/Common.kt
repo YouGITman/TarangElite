@@ -346,6 +346,8 @@ fun ProgressRing(
     modifier: Modifier = Modifier,
     stroke: Dp = 14.dp,
     animate: Boolean = true,
+    /** Fixed arc colour; null blends red → amber → green with progress. */
+    colour: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val target = progress.coerceIn(0f, 1f)
@@ -371,10 +373,10 @@ fun ProgressRing(
                 style = Stroke(width = sw, cap = StrokeCap.Round),
             )
             if (animated > 0.005f) {
-                val colour = scoreColor(animated)
+                val arcColour = colour ?: scoreColor(animated)
                 // Soft glow underneath
                 drawArc(
-                    color = colour.copy(alpha = 0.22f),
+                    color = arcColour.copy(alpha = 0.22f),
                     startAngle = -90f,
                     sweepAngle = animated * 360f,
                     useCenter = false,
@@ -384,7 +386,7 @@ fun ProgressRing(
                 )
                 // Main arc
                 drawArc(
-                    color = colour,
+                    color = arcColour,
                     startAngle = -90f,
                     sweepAngle = animated * 360f,
                     useCenter = false,

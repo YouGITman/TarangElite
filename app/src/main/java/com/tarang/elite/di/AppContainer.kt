@@ -12,6 +12,7 @@ import com.tarang.elite.data.health.HealthDetails
 import com.tarang.elite.data.food.NutritionRepository
 import com.tarang.elite.data.profile.ProfileRepository
 import com.tarang.elite.data.reminders.ReminderScheduler
+import com.tarang.elite.data.settings.SettingsRepository
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
@@ -24,6 +25,7 @@ class AppContainer(context: Context) {
     val healthRepo: HealthRepository = HealthRepository(healthConnect, database)
     val programme: ProgrammeRepository = ProgrammeRepository(database)
     val profile: ProfileRepository = ProfileRepository(context.applicationContext)
+    val settings: SettingsRepository = SettingsRepository(context.applicationContext)
     val nutrition: NutritionRepository = NutritionRepository(context.applicationContext, database)
     val keyVault: KeyVault = KeyVault(context.applicationContext)
     val claude: ClaudeClient = ClaudeClient(keyVault)

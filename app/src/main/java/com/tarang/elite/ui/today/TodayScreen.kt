@@ -30,7 +30,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import com.tarang.elite.domain.StreakInfo
+import com.tarang.elite.domain.WaterTarget
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -90,9 +98,16 @@ fun TodayScreen(
     onOpenPlan: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val viewModel = appViewModel { app: TarangApp ->
-        TodayViewModel(app.container.tracking, app.container.healthRepo, app.container.programme, app.container.profile)
+        TodayViewModel(
+            app.container.tracking,
+            app.container.healthRepo,
+            app.container.programme,
+            app.container.profile,
+            app.container.settings,
+        )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hcState by viewModel.hcState.collectAsStateWithLifecycle()
@@ -118,7 +133,7 @@ fun TodayScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Header(state, onOpenReminders, onOpenProfile) }
+        item { Header(state, onOpenReminders, onOpenSettings) }
         if (state.loaded && !state.profile.isComplete) {
             item {
                 Surface(
@@ -161,7 +176,7 @@ fun TodayScreen(
             )
         }
         item { SectionLabel("Daily habits") }
-        item { WaterCard(state.waterMl, onAdd = viewModel::addWater) }
+        item { WaterCard(state.waterMl, state.waterTarget, onAdd = viewModel::addWater) }
         item {
             MeditationRow(
                 morningDone = state.meditation?.morning == true,
@@ -180,12 +195,15 @@ fun TodayScreen(
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfile: () -> Unit) {
+private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenSettings: () -> Unit) {
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
+    var showStreak by remember { mutableStateOf(false) }
+    if (showStreak) StreakDialog(state.streak, onDismiss = { showStreak = false })
+
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -198,9 +216,6 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfi
                 style = MaterialTheme.typography.headlineMedium,
             )
         }
-        IconButton(onClick = onOpenProfile) {
-            Icon(Icons.Rounded.AccountCircle, contentDescription = "Profile", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         IconButton(onClick = onOpenReminders) {
             Icon(
                 Icons.Rounded.NotificationsNone,
@@ -208,9 +223,16 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfi
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(
+            onClick = { showStreak = true },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+        ) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -221,15 +243,47 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenProfi
                         .size(20.dp)
                         .then(if (state.streak.activeToday) Modifier else Modifier.pulse()),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    "${state.streak.count} day${if (state.streak.count == 1) "" else "s"}",
-                    style = MaterialTheme.typography.titleSmall,
+                    "${state.streak.count}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { contentDescription = "${state.streak.count} day streak. Tap for details." },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun StreakDialog(streak: StreakInfo, onDismiss: () -> Unit) {
+    val days = "${streak.count} day${if (streak.count == 1) "" else "s"}"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        title = { Text("$days active streak") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (streak.activeToday) "Today already counts. Nice work."
+                    else "Today doesn't count yet. Any one of the below keeps the streak going.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (streak.activeToday) Emerald else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    "A day counts when you do any of these:\n• a morning check-in\n• log a workout in the app\n• Garmin records a session",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "Rest days are built in: one missed day is forgiven. Two missed days in a row resets it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Got it") } },
+    )
 }
 
 /* ---------------------------------------------------------------------- */
@@ -594,29 +648,50 @@ private fun GarminSection(
 /* ---------------------------------------------------------------------- */
 
 @Composable
-private fun WaterCard(waterMl: Int, onAdd: (Int) -> Unit) {
+private fun WaterCard(waterMl: Int, target: WaterTarget, onAdd: (Int) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val progress = waterMl / target.ml.toFloat()
+    val done = waterMl >= target.ml
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(Icons.Rounded.WaterDrop, Cyan, size = 36)
-            Spacer(Modifier.width(12.dp))
-            Text("Water", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(
-                String.format(Locale.UK, "%.1f / 3.0 L", waterMl / 1000f),
-                style = MaterialTheme.typography.titleMedium,
-                color = Cyan,
-            )
+            ProgressRing(progress = progress, colour = Cyan, stroke = 8.dp, modifier = Modifier.size(72.dp)) {
+                Icon(
+                    if (done) Icons.Rounded.CheckCircle else Icons.Rounded.WaterDrop,
+                    contentDescription = null,
+                    tint = Cyan,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Water", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    String.format(Locale.UK, "%.1f L", waterMl / 1000f),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Cyan,
+                )
+                Text(
+                    buildString {
+                        append(String.format(Locale.UK, "of %.1f L", target.ml / 1000f))
+                        if (target.trainingBoost) append(" · +0.5 L for training")
+                        else if (target.smart) append(" · rest-day target")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        LinearProgressIndicator(
-            progress = { (waterMl / 3000f).coerceIn(0f, 1f) },
-            color = Cyan,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier.fillMaxWidth().height(6.dp),
-        )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(250, 500, 750).forEach { amount ->
-                OutlinedButton(onClick = { onAdd(amount) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAdd(amount)
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text("+$amount", color = Cyan)
                 }
             }

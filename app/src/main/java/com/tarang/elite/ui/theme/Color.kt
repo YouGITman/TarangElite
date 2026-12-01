@@ -10,11 +10,11 @@ val AmberDeep = Color(0xFF3D2E0C)
 val OnAmber = Color(0xFF1E1606)
 
 // Base
-val Ink = Color(0xFF0B1424)
-val Surface1 = Color(0xFF111C31)
-val Surface2 = Color(0xFF16233D)
-val Surface3 = Color(0xFF1E2E4F)
-val OutlineSlate = Color(0xFF2A3C61)
+val Ink = Color(0xFF0F1628)
+val Surface1 = Color(0xFF172238)
+val Surface2 = Color(0xFF1D2A44)
+val Surface3 = Color(0xFF253556)
+val OutlineSlate = Color(0xFF2E4168)
 val TextPrimary = Color(0xFFEFF4FF)
 val TextSecondary = Color(0xFFA3B3CE)
 

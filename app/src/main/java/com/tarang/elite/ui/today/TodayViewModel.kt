@@ -19,7 +19,11 @@ import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.domain.Recovery
 import com.tarang.elite.domain.RecoveryResult
+import com.tarang.elite.data.settings.AppSettings
+import com.tarang.elite.data.settings.SettingsRepository
+import com.tarang.elite.domain.Hydration
 import com.tarang.elite.domain.StreakInfo
+import com.tarang.elite.domain.WaterTarget
 import com.tarang.elite.domain.Streaks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +50,7 @@ data class TodayUiState(
     val sleepDebtMin: Int? = null,
     val streak: StreakInfo = StreakInfo(0, activeToday = false, workoutDoneToday = false),
     val waterMl: Int = 0,
+    val waterTarget: WaterTarget = WaterTarget(2250, trainingBoost = false, smart = true),
     val meditation: MeditationDayEntity? = null,
     val todayHealth: DailyHealthEntity? = null,
     val garminToday: List<SyncedActivityEntity> = emptyList(),
@@ -66,6 +71,7 @@ class TodayViewModel(
     private val health: HealthRepository,
     programme: ProgrammeRepository,
     profileRepo: ProfileRepository,
+    settingsRepo: SettingsRepository,
 ) : ViewModel() {
 
     private val today: LocalDate = LocalDate.now()
@@ -74,11 +80,19 @@ class TodayViewModel(
     private val _hcState = MutableStateFlow(HcUiState())
     val hcState: StateFlow<HcUiState> = _hcState.asStateFlow()
 
+    private data class Personal(
+        val checkIn: CheckInEntity?,
+        val water: Int,
+        val meditation: MeditationDayEntity?,
+        val settings: AppSettings,
+    )
+
     private val personal = combine(
         tracking.checkIn(today.toString()),
         tracking.water(today.toString()),
         tracking.meditation(today.toString()),
-    ) { checkIn, water, meditation -> Triple(checkIn, water, meditation) }
+        settingsRepo.settings,
+    ) { checkIn, water, meditation, settings -> Personal(checkIn, water?.ml ?: 0, meditation, settings) }
 
     private val healthData = combine(
         health.lastDays(31),
@@ -99,7 +113,7 @@ class TodayViewModel(
         activeDates,
         plan,
         tracking.workoutLogs(),
-    ) { (checkIn, water, meditation), (healthDays, activities), dates, (schedule, workouts, profile), logs ->
+    ) { (checkIn, waterMl, meditation, settings), (healthDays, activities), dates, (schedule, workouts, profile), logs ->
         val todayHealth = healthDays.firstOrNull { it.date == today.toString() }
         val day = schedule.firstOrNull { it.dayOfWeek == today.dayOfWeek.value }
         val session = day?.let { d ->
@@ -110,6 +124,8 @@ class TodayViewModel(
             )
         }
         val age = profile.age()
+        val loggedToday = logs.filter { it.date == today.toString() }.map { it.workoutName }.toSet()
+        val trainedToday = activities.isNotEmpty() || loggedToday.isNotEmpty()
         val messages = (if (day?.dayKind == DayKind.REST) MindContent.trainerRest else MindContent.trainerWorkout)
             .mapNotNull { m -> if ("{age}" in m) age?.let { m.replace("{age}", it.toString()) } else m }
 
@@ -121,11 +137,12 @@ class TodayViewModel(
             recovery = Recovery.score(todayHealth, healthDays, checkIn),
             sleepDebtMin = Recovery.sleepDebtMinutes(healthDays),
             streak = Streaks.compute(dates.first, dates.second, dates.third, today),
-            waterMl = water?.ml ?: 0,
+            waterMl = waterMl,
+            waterTarget = Hydration.target(settings, profile.weightKg, trainedToday),
             meditation = meditation,
             todayHealth = todayHealth,
             garminToday = activities,
-            loggedToday = logs.filter { it.date == today.toString() }.map { it.workoutName }.toSet(),
+            loggedToday = loggedToday,
             fireMessage = messages.getOrNull(today.dayOfYear % messages.size.coerceAtLeast(1)).orEmpty(),
             profile = profile,
         )
