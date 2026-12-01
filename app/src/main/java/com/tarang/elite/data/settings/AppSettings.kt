@@ -1,6 +1,9 @@
 package com.tarang.elite.data.settings
 
 import android.content.Context
+import com.tarang.elite.data.weather.Comfort
+import com.tarang.elite.data.weather.OutdoorPrefs
+import com.tarang.elite.data.weather.WeatherFactor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +19,12 @@ data class AppSettings(
     val weatherPlaceName: String? = null,
     val weatherLat: Double? = null,
     val weatherLon: Double? = null,
-)
+    val outdoorFactors: Set<WeatherFactor> = WeatherFactor.entries.toSet(),
+    val outdoorComfort: Comfort = Comfort.MILD,
+    val outdoorSessionHours: Int = 1,
+) {
+    val outdoorPrefs: OutdoorPrefs get() = OutdoorPrefs(outdoorFactors, outdoorComfort, outdoorSessionHours)
+}
 
 /** App-wide preferences. Local only, like the profile. */
 class SettingsRepository(context: Context) {
@@ -34,6 +42,9 @@ class SettingsRepository(context: Context) {
             .putString("weatherPlaceName", next.weatherPlaceName)
             .putString("weatherLat", next.weatherLat?.toString())
             .putString("weatherLon", next.weatherLon?.toString())
+            .putString("outdoorFactors", next.outdoorFactors.joinToString(",") { it.name })
+            .putString("outdoorComfort", next.outdoorComfort.name)
+            .putInt("outdoorSessionHours", next.outdoorSessionHours)
             .apply()
         _settings.value = next
     }
@@ -46,5 +57,11 @@ class SettingsRepository(context: Context) {
         weatherPlaceName = prefs.getString("weatherPlaceName", null),
         weatherLat = prefs.getString("weatherLat", null)?.toDoubleOrNull(),
         weatherLon = prefs.getString("weatherLon", null)?.toDoubleOrNull(),
+        outdoorFactors = prefs.getString("outdoorFactors", null)
+            ?.split(",")?.mapNotNull { n -> WeatherFactor.entries.firstOrNull { it.name == n } }?.toSet()
+            ?: WeatherFactor.entries.toSet(),
+        outdoorComfort = prefs.getString("outdoorComfort", null)
+            ?.let { n -> Comfort.entries.firstOrNull { it.name == n } } ?: Comfort.MILD,
+        outdoorSessionHours = prefs.getInt("outdoorSessionHours", 1),
     )
 }
