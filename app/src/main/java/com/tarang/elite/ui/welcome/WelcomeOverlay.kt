@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tarang.elite.TarangApp
+import com.tarang.elite.ui.components.QuickTileLarge
+import com.tarang.elite.ui.components.quickShortcuts
 import com.tarang.elite.ui.navigation.QuickAction
 import com.tarang.elite.ui.navigation.QuickActions
 import com.tarang.elite.ui.theme.Cyan
@@ -95,18 +97,6 @@ private val messages = listOf(
     "Slow down your breathing and everything else follows.",
     "Look after yourself the way you look after the people you love.",
     "Progress, not perfection.",
-)
-
-private data class Shortcut(val action: QuickAction, val label: String, val icon: ImageVector, val tint: Color)
-
-@Composable
-private fun shortcuts() = listOf(
-    Shortcut(QuickAction.ADD_FOOD, "Add food", Icons.Rounded.Restaurant, MaterialTheme.colorScheme.primary),
-    Shortcut(QuickAction.SPEAK_MEAL, "Speak a meal", Icons.Rounded.Mic, Emerald),
-    Shortcut(QuickAction.WATER, "+250 ml water", Icons.Rounded.WaterDrop, Cyan),
-    Shortcut(QuickAction.TRAIN, "Train", Icons.Rounded.FitnessCenter, GymBlue),
-    Shortcut(QuickAction.BREATHE, "Breathe", Icons.Rounded.SelfImprovement, Violet),
-    Shortcut(QuickAction.COACH, "Ask coach", Icons.Rounded.AutoAwesome, Rose),
 )
 
 /**
@@ -285,7 +275,7 @@ fun WelcomeOverlay(
                 Spacer(Modifier.weight(1f))
 
                 // Shortcut tiles: 3 × 2, staggered in.
-                val items = shortcuts()
+                val items = quickShortcuts()
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -296,7 +286,7 @@ fun WelcomeOverlay(
                                 val index = row * 3 + col
                                 val start = index * 0.08f
                                 val p = ((tiles.value - start) / (1f - 0.4f)).coerceIn(0f, 1f)
-                                ShortcutTile(
+                                QuickTileLarge(
                                     s,
                                     onClick = { if (p > 0.5f) go(s.action) }, // ignore taps before a tile is visible
                                     modifier = Modifier
@@ -328,38 +318,6 @@ fun WelcomeOverlay(
                 }
                 Spacer(Modifier.height(18.dp))
             }
-        }
-    }
-}
-
-@Composable
-private fun ShortcutTile(s: Shortcut, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, s.tint.copy(alpha = 0.22f)),
-        modifier = modifier.height(96.dp),
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(s.tint.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(s.icon, contentDescription = null, tint = s.tint, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                s.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
         }
     }
 }

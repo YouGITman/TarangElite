@@ -1,5 +1,6 @@
 package com.tarang.elite.ui.today
 
+import com.tarang.elite.ui.components.QuickTilesGrid
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -141,6 +142,7 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state, onOpenReminders, onOpenSettings) }
+        item { QuickTilesGrid() }
         if (state.loaded && !state.profile.isComplete) {
             item {
                 Surface(
