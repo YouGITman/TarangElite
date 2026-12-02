@@ -33,5 +33,6 @@ class TarangApp : Application() {
             ExistingPeriodicWorkPolicy.KEEP,
             request,
         )
+        com.tarang.elite.data.cloud.CloudSyncWorker.schedule(this)
     }
 }

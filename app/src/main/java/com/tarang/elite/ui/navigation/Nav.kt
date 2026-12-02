@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.tarang.elite.data.settings.AppMeta
 import com.tarang.elite.ui.help.GuideScreen
+import com.tarang.elite.ui.cloud.CloudScreen
 import com.tarang.elite.ui.help.IntroScreen
 import com.tarang.elite.ui.help.WhatsNewScreen
 import com.tarang.elite.ui.help.WhatsNewSheet
@@ -224,8 +225,10 @@ fun RootScaffold() {
                     onOpenWhatsNew = { navController.navigate("whatsNew") },
                     onOpenGuide = { navController.navigate("guide") },
                     onOpenTour = { navController.navigate("intro") },
+                    onOpenCloud = { navController.navigate("cloud") },
                 )
             }
+            composable("cloud") { CloudScreen(onBack = { navController.popBackStack() }) }
             composable("whatsNew") { WhatsNewScreen(onBack = { navController.popBackStack() }) }
             composable("guide") {
                 GuideScreen(

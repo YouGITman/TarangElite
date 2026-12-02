@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Elite · Portal</title>
+<style>
+  :root{
+    --ink:#0F1628;--s1:#172238;--s2:#1D2A44;--s3:#253556;--line:#2E4168;
+    --text:#EFF4FF;--muted:#A3B3CE;--amber:#E2BC6E;--emerald:#34D399;--cyan:#22D3EE;
+    --violet:#A78BFA;--rose:#FB7185;--blue:#7AA7FF;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ink);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--amber)}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 20px 60px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:22px;flex-wrap:wrap}
+  .logo{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,var(--amber) 0 35%,rgba(226,188,110,.25) 36% 70%,transparent 71%)}
+  h1{font-size:22px;margin:0;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:13px}
+  .spacer{flex:1}
+  button,.btn{background:var(--amber);color:#1E1606;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer;font-size:14px}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  input{background:var(--s1);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;width:100%}
+  input:focus{outline:2px solid var(--amber);border-color:transparent}
+  .card{background:var(--s1);border:1px solid rgba(46,65,104,.6);border-radius:20px;padding:18px}
+  .card h3{margin:0 0 12px;font-size:15px;font-weight:600}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .kpi .v{font-size:26px;font-weight:650;margin-top:2px}
+  .kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+  .kpi .n{font-size:12px;color:var(--muted)}
+  nav.tabs{display:flex;gap:6px;margin:0 0 18px;flex-wrap:wrap}
+  nav.tabs button{background:var(--s1);color:var(--muted);border:1px solid var(--line)}
+  nav.tabs button.on{background:var(--amber);color:#1E1606;border-color:var(--amber)}
+  .daybar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .daybar input{width:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.6px;padding:8px 6px;border-bottom:1px solid var(--line)}
+  td{padding:9px 6px;border-bottom:1px solid rgba(46,65,104,.45)}
+  td.r,th.r{text-align:right}
+  .meal{color:var(--amber);font-weight:600;padding-top:16px}
+  .muted{color:var(--muted)}
+  .login{max-width:380px;margin:12vh auto 0}
+  .login .card{padding:26px}
+  .err{color:var(--rose);font-size:13px;min-height:18px}
+  svg text{fill:var(--muted);font-size:10px}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .empty{color:var(--muted);padding:12px 0}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Sign in -->
+  <section id="login" class="login hide">
+    <div style="text-align:center;margin-bottom:18px"><div class="logo" style="margin:0 auto 10px;width:56px;height:56px"></div>
+      <h1>Elite</h1><div class="sub">Your training, food and recovery, online</div></div>
+    <div class="card">
+      <form id="loginForm" class="grid">
+        <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <div class="err" id="loginErr"></div>
+        <button type="submit">Sign in</button>
+      </form>
+      <p class="sub" style="margin:14px 0 0">Use the same login as Settings → Cloud backup in the app. Create the account in the app first.</p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="app" class="hide">
+    <header>
+      <div class="logo"></div>
+      <div><h1 id="hello">Elite</h1><div class="sub" id="synced"></div></div>
+      <div class="spacer"></div>
+      <button class="ghost" id="reload">Refresh</button>
+      <button class="ghost" id="logout">Sign out</button>
+    </header>
+    <nav class="tabs" id="tabs"></nav>
+    <div id="view"></div>
+  </section>
+  <div id="loading" class="sub" style="text-align:center;margin-top:20vh">Loading…</div>
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://rstyfrjtyvtxktnynnnw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_p-4dmXxdBcrO8oT6nlVjpw_ofYnapaS";
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n, d = 0) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d });
+const isoDay = (ms) => new Date(ms).toLocaleDateString("en-CA");
+const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const todayIso = () => new Date().toLocaleDateString("en-CA");
+
+let D = null;           // grouped data
+let tab = "overview";
+let day = todayIso();
+
+/* ---------------- data ---------------- */
+async function load() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("elite_records").select("tbl,pk,data,updated_at").range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const t = {};
+  let last = 0;
+  for (const r of rows) {
+    (t[r.tbl] ??= []).push(r.data);
+    last = Math.max(last, Date.parse(r.updated_at));
+  }
+  const prefs = Object.fromEntries(rows.filter(r => r.tbl === "_prefs").map(r => [r.pk, r.data]));
+  const pv = (file, key) => prefs[file]?.[key]?.v;
+  const byDate = (arr, key = "date") => Object.fromEntries((arr || []).map(x => [x[key], x]));
+
+  const food = (t.food_entries || []).map(f => ({ ...f, kcal: f.kcal100 * f.grams / 100, protein: f.protein100 * f.grams / 100, carbs: f.carbs100 * f.grams / 100, fat: f.fat100 * f.grams / 100 }));
+  const foodByDay = {};
+  for (const f of food) (foodByDay[f.date] ??= []).push(f);
+
+  D = {
+    rows: rows.length, last,
+    name: (pv("profile", "name") || "").split(" ")[0],
+    food, foodByDay,
+    water: byDate(t.water_days),
+    health: byDate(t.daily_health),
+    checkins: byDate(t.check_ins),
+    meditation: byDate(t.meditation_days),
+    body: (t.body_metrics || []).sort((a, b) => a.timestamp - b.timestamp),
+    activities: (t.synced_activities || []).sort((a, b) => b.startMillis - a.startMillis),
+    workoutLogs: (t.workout_logs || []).sort((a, b) => b.timestamp - a.timestamp),
+    supplements: byDate(t.supplements, "id"),
+    suppLogs: t.supplement_logs || [],
+  };
+  const dates = new Set([...Object.keys(foodByDay), ...Object.keys(D.water), ...Object.keys(D.health), ...Object.keys(D.checkins)]);
+  D.dates = [...dates].sort();
+  if (!dates.has(day) && D.dates.length) day = D.dates[D.dates.length - 1];
+}
+
+function dayTotals(d) {
+  const f = D.foodByDay[d] || [];
+  const sum = (k) => f.reduce((a, x) => a + (x[k] || 0), 0);
+  return { kcal: sum("kcal"), protein: sum("protein"), carbs: sum("carbs"), fat: sum("fat"), items: f.length };
+}
+function lastNDays(n) {
+  const out = []; const end = new Date();
+  for (let i = n - 1; i >= 0; i--) { const x = new Date(end); x.setDate(end.getDate() - i); out.push(x.toLocaleDateString("en-CA")); }
+  return out;
+}
+
+/* ---------------- charts ---------------- */
+function lineChart(series, { height = 170, days, yFmt = (v) => fmt(v) } = {}) {
+  const W = 640, H = height, P = { l: 40, r: 10, t: 10, b: 22 };
+  const all = series.flatMap(s => s.values.filter(v => v != null));
+  if (!all.length) return `<div class="empty">No data yet.</div>`;
+  let min = Math.min(...all), max = Math.max(...all);
+  if (min === max) { min -= 1; max += 1; }
+  const pad = (max - min) * 0.1; min -= pad; max += pad;
+  const n = series[0].values.length;
+  const x = (i) => P.l + (n === 1 ? 0 : i * (W - P.l - P.r) / (n - 1));
+  const y = (v) => P.t + (1 - (v - min) / (max - min)) * (H - P.t - P.b);
+  let g = "";
+  for (let k = 0; k <= 3; k++) {
+    const v = min + (max - min) * k / 3, yy = y(v);
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="#2E4168" stroke-width="1" opacity=".5"/><text x="${P.l - 6}" y="${yy + 3}" text-anchor="end">${yFmt(v)}</text>`;
+  }
+  if (days) {
+    const step = Math.max(1, Math.ceil(n / 6));
+    days.forEach((d, i) => { if (i % step === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</text>`; });
+  }
+  for (const s of series) {
+    let d = "", pen = false;
+    s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i) + " " + y(v); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.colour}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.values.forEach((v, i) => { if (v != null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="${s.colour}"><title>${s.name}: ${yFmt(v)}</title></circle>`; });
+  }
+  const legend = series.length > 1 ? `<div class="legend">${series.map(s => `<span><span class="dot" style="background:${s.colour}"></span>${s.name}</span>`).join("")}</div>` : "";
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}</svg>${legend}`;
+}
+
+/* ---------------- views ---------------- */
+const kpi = (label, value, note = "", colour = "var(--text)") =>
+  `<div class="card kpi"><div class="l">${label}</div><div class="v" style="color:${colour}">${value}</div><div class="n">${note}</div></div>`;
+
+function dayBar() {
+  return `<div class="daybar"><button class="ghost" data-shift="-1">‹</button>
+    <input type="date" id="dayPick" value="${day}"><button class="ghost" data-shift="1">›</button>
+    <span class="sub">${nice(day)}</span></div>`;
+}
+
+function overview() {
+  const t = dayTotals(day), h = D.health[day] || {}, w = D.water[day], c = D.checkins[day], m = D.meditation[day];
+  const days = lastNDays(30);
+  return dayBar() + `<div class="grid kpis">
+    ${kpi("Calories", fmt(t.kcal), `${t.items} foods`, "var(--amber)")}
+    ${kpi("Protein", fmt(t.protein) + " g", `C ${fmt(t.carbs)} · F ${fmt(t.fat)} g`, "var(--emerald)")}
+    ${kpi("Water", w ? fmt(w.ml / 1000, 1) + " L" : "–", "", "var(--cyan)")}
+    ${kpi("Steps", fmt(h.steps), h.activeKcal ? fmt(h.activeKcal) + " active kcal" : "", "var(--blue)")}
+    ${kpi("Sleep", h.sleepMinutes ? fmt(h.sleepMinutes / 60, 1) + " h" : "–", h.deepMinutes != null ? `deep ${fmt(h.deepMinutes)} · REM ${fmt(h.remMinutes)} min` : "", "var(--violet)")}
+    ${kpi("Resting HR", h.restingHr ? fmt(h.restingHr) + " bpm" : "–", h.hrvMs ? "HRV " + fmt(h.hrvMs) + " ms" : "", "var(--rose)")}
+    ${kpi("Mood", c ? c.mood + "/5" : "–", c ? `energy ${c.energy} · stress ${c.stress}` : "No check-in", "var(--text)")}
+    ${kpi("Meditation", m ? [m.morning ? "AM" : "", m.evening ? "PM" : ""].filter(Boolean).join(" + ") || "–" : "–", m?.breathCycles ? m.breathCycles + " breath cycles" : "")}
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="card"><h3>Calories & protein · 30 days</h3>${lineChart([
+      { name: "kcal", colour: "#E2BC6E", values: days.map(d => D.foodByDay[d] ? dayTotals(d).kcal : null) },
+    ], { days })}${lineChart([{ name: "Protein g", colour: "#34D399", values: days.map(d => D.foodByDay[d] ? dayTotals(d).protein : null) }], { days, height: 120 })}</div>
+    <div class="card"><h3>Sleep & steps · 30 days</h3>${lineChart([
+      { name: "Sleep h", colour: "#A78BFA", values: days.map(d => D.health[d]?.sleepMinutes ? D.health[d].sleepMinutes / 60 : null) },
+    ], { days, yFmt: v => fmt(v, 1) })}${lineChart([{ name: "Steps", colour: "#7AA7FF", values: days.map(d => D.health[d]?.steps ?? null) }], { days, height: 120 })}</div>
+  </div>
+  ${c?.note ? `<div class="card" style="margin-top:14px"><h3>Check-in note</h3>${esc(c.note)}</div>` : ""}`;
+}
+
+function food() {
+  const items = (D.foodByDay[day] || []).sort((a, b) => a.timestamp - b.timestamp);
+  const order = ["BREAKFAST", "LUNCH", "DINNER", "SNACKS"];
+  const meals = {};
+  items.forEach(f => (meals[f.meal] ??= []).push(f));
+  const rank = (m) => { const i = order.indexOf(m); return i < 0 ? 99 : i; };
+  const keys = Object.keys(meals).sort((a, b) => rank(a) - rank(b));
+  const t = dayTotals(day);
+  let rowsHtml = "";
+  for (const k of keys) {
+    rowsHtml += `<tr><td colspan="5" class="meal">${esc(k.charAt(0) + k.slice(1).toLowerCase())}</td></tr>`;
+    for (const f of meals[k]) rowsHtml += `<tr><td>${esc(f.name)}${f.brand ? ` <span class="muted">· ${esc(f.brand)}</span>` : ""}</td>
+      <td class="r">${fmt(f.grams)} g</td><td class="r">${fmt(f.kcal)}</td><td class="r">${fmt(f.protein, 1)}</td><td class="r muted">${fmt(f.carbs)} / ${fmt(f.fat)}</td></tr>`;
+  }
+  const supps = D.suppLogs.filter(s => s.date === day).map(s => D.supplements[s.supplementId]?.name).filter(Boolean);
+  return dayBar() + `<div class="card">
+    <h3>Food diary · ${fmt(t.kcal)} kcal · ${fmt(t.protein)} g protein</h3>
+    ${items.length ? `<table><thead><tr><th>Food</th><th class="r">Portion</th><th class="r">kcal</th><th class="r">Protein g</th><th class="r">Carbs / fat g</th></tr></thead><tbody>${rowsHtml}</tbody></table>` : `<div class="empty">Nothing logged on this day.</div>`}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Supplements taken</h3>${supps.length ? supps.map(esc).join(" · ") : `<span class="muted">None ticked.</span>`}</div>`;
+}
+
+function training() {
+  const acts = D.activities.slice(0, 60);
+  const logs = D.workoutLogs.slice(0, 40);
+  const weeks = {};
+  D.activities.forEach(a => { const d = new Date(a.startMillis); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = d.toLocaleDateString("en-CA"); weeks[k] = (weeks[k] || 0) + a.durationMinutes; });
+  const wk = Object.keys(weeks).sort().slice(-12);
+  return `<div class="grid two">
+    <div class="card"><h3>Training minutes per week (Garmin)</h3>${lineChart([{ name: "Minutes", colour: "#7AA7FF", values: wk.map(k => weeks[k]) }], { days: wk })}</div>
+    <div class="card"><h3>Logged in Elite</h3>${logs.length ? `<table><thead><tr><th>Date</th><th>Workout</th><th class="r">Done</th></tr></thead><tbody>${logs.map(l => `<tr><td>${nice(l.date)}</td><td>${esc(l.workoutName)} <span class="muted">${esc(l.dayLabel)}</span></td><td class="r">${l.completed}/${l.total}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No workouts logged yet.</div>`}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Garmin sessions</h3>${acts.length ? `<table><thead><tr><th>When</th><th>Session</th><th class="r">Minutes</th></tr></thead><tbody>${acts.map(a => `<tr><td>${nice(isoDay(a.startMillis))} <span class="muted">${new Date(a.startMillis).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></td><td>${esc(a.title || a.type)}</td><td class="r">${a.durationMinutes}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No synced sessions yet.</div>`}</div>`;
+}
+
+function body() {
+  const b = D.body;
+  if (!b.length) return `<div class="card"><div class="empty">No body readings yet. Log one in the app's Progress tab.</div></div>`;
+  const labels = b.map(x => isoDay(x.timestamp));
+  const first = b[0], last = b[b.length - 1];
+  const delta = (k, d = 1) => { const v = last[k] - first[k]; return (v > 0 ? "+" : "") + fmt(v, d); };
+  return `<div class="grid kpis">
+      ${kpi("Weight", fmt(last.weightKg, 1) + " kg", delta("weightKg") + " kg since first", "var(--amber)")}
+      ${kpi("Body fat", fmt(last.bodyFatPct, 1) + "%", delta("bodyFatPct") + " pts", "var(--rose)")}
+      ${kpi("Muscle", fmt(last.muscleKg, 1) + " kg", delta("muscleKg") + " kg", "var(--emerald)")}
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><h3>Weight (kg)</h3>${lineChart([{ name: "Weight", colour: "#E2BC6E", values: b.map(x => x.weightKg) }], { days: labels, yFmt: v => fmt(v, 1) })}</div>
+      <div class="card"><h3>Body fat % and muscle kg</h3>${lineChart([{ name: "Body fat %", colour: "#FB7185", values: b.map(x => x.bodyFatPct) }], { days: labels, height: 120, yFmt: v => fmt(v, 1) })}${lineChart([{ name: "Muscle kg", colour: "#34D399", values: b.map(x => x.muscleKg) }], { days: labels, height: 120, yFmt: v => fmt(v, 1) })}</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Readings</h3><table><thead><tr><th>Date</th><th class="r">Weight</th><th class="r">Body fat</th><th class="r">Muscle</th></tr></thead><tbody>
+      ${b.slice().reverse().map(x => `<tr><td>${nice(isoDay(x.timestamp))}</td><td class="r">${fmt(x.weightKg, 1)} kg</td><td class="r">${fmt(x.bodyFatPct, 1)}%</td><td class="r">${fmt(x.muscleKg, 1)} kg</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+function mind() {
+  const days = lastNDays(30);
+  const ci = Object.values(D.checkins).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+  return `<div class="card"><h3>Mood, energy and stress · 30 days</h3>${lineChart([
+      { name: "Mood (×2)", colour: "#E2BC6E", values: days.map(d => D.checkins[d] ? D.checkins[d].mood * 2 : null) },
+      { name: "Energy", colour: "#34D399", values: days.map(d => D.checkins[d]?.energy ?? null) },
+      { name: "Stress", colour: "#FB7185", values: days.map(d => D.checkins[d]?.stress ?? null) },
+    ], { days })}</div>
+    <div class="card" style="margin-top:14px"><h3>Check-ins</h3>${ci.length ? `<table><thead><tr><th>Date</th><th class="r">Mood</th><th class="r">Energy</th><th class="r">Stress</th><th>Note</th></tr></thead><tbody>${ci.map(c => `<tr><td>${nice(c.date)}</td><td class="r">${c.mood}/5</td><td class="r">${c.energy}</td><td class="r">${c.stress}</td><td class="muted">${esc(c.note)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No check-ins yet.</div>`}</div>`;
+}
+
+const TABS = { overview: ["Overview", overview], food: ["Food", food], training: ["Training", training], body: ["Body", body], mind: ["Mind", mind] };
+
+function render() {
+  $("hello").textContent = D.name ? `Elite · ${D.name}` : "Elite";
+  $("synced").textContent = D.rows ? `Last backup ${new Date(D.last).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · ${D.rows.toLocaleString("en-GB")} records` : "No backup yet. Sign in to Cloud backup in the app.";
+  $("tabs").innerHTML = Object.entries(TABS).map(([k, [l]]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("");
+  $("view").innerHTML = TABS[tab][1]();
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab]");
+  if (t) { tab = t.dataset.tab; render(); return; }
+  const s = e.target.closest("[data-shift]");
+  if (s) { const d = new Date(day + "T12:00:00"); d.setDate(d.getDate() + Number(s.dataset.shift)); day = d.toLocaleDateString("en-CA"); render(); }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "dayPick" && e.target.value) { day = e.target.value; render(); } });
+
+/* ---------------- auth ---------------- */
+async function showApp() {
+  $("login").classList.add("hide"); $("loading").classList.remove("hide");
+  try { await load(); render(); $("app").classList.remove("hide"); }
+  catch (err) { $("view").innerHTML = `<div class="card err">Couldn't load your data: ${esc(err.message)}</div>`; $("app").classList.remove("hide"); }
+  $("loading").classList.add("hide");
+}
+function showLogin() { $("app").classList.add("hide"); $("loading").classList.add("hide"); $("login").classList.remove("hide"); }
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("loginErr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("loginErr").textContent = /confirm/i.test(error.message) ? "Confirm your email first (check your inbox)." : "Email or password not recognised."; return; }
+  $("password").value = ""; showApp();
+});
+$("logout").addEventListener("click", async () => { await sb.auth.signOut(); D = null; showLogin(); });
+$("reload").addEventListener("click", showApp);
+
+const { data: { session } } = await sb.auth.getSession();
+session ? showApp() : showLogin();
+</script>
+</body>
+</html>

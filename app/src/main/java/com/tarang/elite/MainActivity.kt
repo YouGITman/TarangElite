@@ -34,4 +34,12 @@ class MainActivity : ComponentActivity() {
         val container = (application as TarangApp).container
         lifecycleScope.launch { container.healthRepo.safeSync() }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Leaving the app: back up shortly after, if signed in and anything changed.
+        if ((application as TarangApp).container.cloudSession.account.value != null) {
+            com.tarang.elite.data.cloud.CloudSyncWorker.soon(this)
+        }
+    }
 }

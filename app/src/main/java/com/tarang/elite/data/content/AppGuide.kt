@@ -8,6 +8,15 @@ data class Release(val version: String, val date: String, val title: String, val
 
 val releases: List<Release> = listOf(
     Release(
+        "4.11.0", "2 Dec 2026", "Cloud backup and online portal",
+        listOf(
+            "Settings → Cloud backup & portal: create an account and your data backs up automatically.",
+            "Backs up a couple of minutes after you leave the app and every 6 hours; only changes upload.",
+            "Restore everything onto a new or reset phone in one tap.",
+            "Online portal: overview, food diary, training, body composition and mood on any computer.",
+        ),
+    ),
+    Release(
         "4.10.1", "2 Dec 2026", "Now just Elite",
         listOf("The app is renamed Elite on your home screen and throughout. Your data and settings are unchanged."),
     ),
@@ -171,6 +180,16 @@ val guideTopics: List<GuideTopic> = listOf(
             "In the Garmin Connect app, turn on Health Connect syncing.",
             "On Today, grant Elite read access when asked.",
             "Data refreshes each time you open the app and in the background.",
+        ),
+    ),
+    GuideTopic(
+        "Cloud backup and portal", "Keep your data safe and see it on a computer",
+        listOf(
+            "Settings → Cloud backup & portal. Enter an email and a password (8+ characters), then Create account.",
+            "Tap the confirmation link Supabase emails you, come back and Sign in.",
+            "Backups then run by themselves. 'Back up now' forces one straight away.",
+            "On a new phone: install Elite, sign in, and choose Restore when asked.",
+            "Open the portal from the same screen and sign in with the same email and password.",
         ),
     ),
     GuideTopic(

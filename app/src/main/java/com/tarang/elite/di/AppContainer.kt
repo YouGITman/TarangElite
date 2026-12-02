@@ -16,6 +16,8 @@ import com.tarang.elite.data.settings.SettingsRepository
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.ProgrammeRepository
 import com.tarang.elite.data.repo.TrackingRepository
+import com.tarang.elite.data.cloud.CloudBackup
+import com.tarang.elite.data.cloud.CloudSession
 
 class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.build(context)
@@ -33,4 +35,6 @@ class AppContainer(context: Context) {
     val coachContext: CoachContext by lazy { CoachContext(profile, tracking, healthRepo, programme, nutrition) }
     val coachMemory: CoachMemory = CoachMemory(context.applicationContext, database, claude)
     val reminders: ReminderScheduler = ReminderScheduler(context.applicationContext, database)
+    val cloudSession: CloudSession = CloudSession(context.applicationContext)
+    val cloudBackup: CloudBackup = CloudBackup(context.applicationContext, database, cloudSession)
 }

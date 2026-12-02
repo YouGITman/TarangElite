@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -61,6 +62,7 @@ fun SettingsScreen(
     onOpenWhatsNew: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenTour: () -> Unit,
+    onOpenCloud: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as TarangApp
     val repo = app.container.settings
@@ -103,6 +105,13 @@ fun SettingsScreen(
                     if (maskedKey != null) "Key saved ($maskedKey). Tap the key icon in the coach to change it or the model."
                     else "No API key yet. Open the coach and tap the key icon to add one.",
                     onOpenCoach)
+            }
+
+            item {
+                val cloud by app.container.cloudSession.account.collectAsStateWithLifecycle()
+                NavRow(Icons.Rounded.CloudSync, Cyan, "Cloud backup & portal",
+                    cloud?.let { "On · ${it.email}" } ?: "Off. Back up automatically and view your data online.",
+                    onOpenCloud)
             }
 
             item { SectionLabel("Water target", modifier = Modifier.padding(top = 10.dp)) }
