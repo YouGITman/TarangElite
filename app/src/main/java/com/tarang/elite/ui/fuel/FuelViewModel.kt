@@ -68,7 +68,7 @@ sealed interface AddFlow {
         val index: Int? = null,
     ) : AddFlow
     data class Manual(val barcode: String? = null) : AddFlow
-    data class Describe(val text: String = "") : AddFlow
+    data class Describe(val text: String = "", val listen: Boolean = false) : AddFlow
     data class Analysing(val message: String) : AddFlow
     data class AiResults(val items: List<FoodProduct>, val summary: String?, val added: Set<Int> = emptySet()) : AddFlow
 }
@@ -202,6 +202,9 @@ class FuelViewModel(
     val aiAvailable: Boolean get() = claude.hasKey
 
     fun openDescribe() { _addFlow.value = AddFlow.Describe() }
+
+    /** Opens the describe step and starts listening straight away. */
+    fun openVoice() { _addFlow.value = AddFlow.Describe(listen = true) }
 
     fun describe(text: String) {
         if (text.isBlank()) return

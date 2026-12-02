@@ -5,6 +5,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.runtime.LaunchedEffect
+import com.tarang.elite.ui.navigation.QuickAction
+import com.tarang.elite.ui.navigation.QuickActions
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +176,16 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         )
     }
 
+    // Welcome-screen shortcuts land here.
+    val pendingAction by QuickActions.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingAction) {
+        when (pendingAction) {
+            QuickAction.ADD_FOOD -> { viewModel.openSearch(); QuickActions.consume(QuickAction.ADD_FOOD) }
+            QuickAction.SPEAK_MEAL -> { viewModel.openVoice(); QuickActions.consume(QuickAction.SPEAK_MEAL) }
+            else -> Unit
+        }
+    }
+
     val goals = state.goals.associateBy { it.nutrient }
     val isToday = state.date == LocalDate.now()
 
@@ -234,15 +248,20 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = viewModel::openDescribe, modifier = Modifier.weight(1f).height(50.dp)) {
+                FilledTonalButton(onClick = viewModel::openDescribe, modifier = Modifier.weight(1f).height(50.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Rounded.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Describe")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Describe", maxLines = 1)
                 }
-                FilledTonalButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f).height(50.dp)) {
+                FilledTonalButton(onClick = viewModel::openVoice, modifier = Modifier.weight(1f).height(50.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Speak", maxLines = 1)
+                }
+                FilledTonalButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Photo")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Photo", maxLines = 1)
                 }
             }
         }

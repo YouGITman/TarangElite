@@ -1,5 +1,13 @@
 package com.tarang.elite.ui.fuel
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -307,9 +315,43 @@ private fun PortionContent(flow: AddFlow.Portion, onSave: (AddFlow.Portion, Doub
 @Composable
 private fun DescribeContent(flow: AddFlow.Describe, onDescribe: (String) -> Unit, onPhoto: () -> Unit, onGallery: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(flow.text) }
+    var heardByVoice by rememberSaveable { mutableStateOf(false) }
+    var voiceUnavailable by rememberSaveable { mutableStateOf(false) }
+    var autoListened by rememberSaveable { mutableStateOf(false) }
+
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+            ?.replaceFirstChar { it.titlecase(Locale.UK) }
+        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrBlank()) {
+            text = if (text.isBlank()) heard else "${text.trimEnd()}, $heard"
+            heardByVoice = true
+        }
+    }
+    fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "What did you eat?")
+            // Meals are often a list; give the speaker room to pause between items.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+        }
+        try {
+            speech.launch(intent)
+        } catch (e: ActivityNotFoundException) {
+            voiceUnavailable = true
+        }
+    }
+    LaunchedEffect(flow.listen) {
+        if (flow.listen && !autoListened) { autoListened = true; listen() }
+    }
+
     Text("Describe your meal", style = MaterialTheme.typography.headlineSmall)
     Text(
-        "e.g. \"2 rotli with ghee, a bowl of bateta nu shaak and some kadhi\". The AI estimates each item and gives portion options.",
+        "Type it or tap the mic and say it, e.g. \"2 rotli with ghee, a bowl of bateta nu shaak and some kadhi\". The AI estimates each item and gives portion options.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -319,10 +361,38 @@ private fun DescribeContent(flow: AddFlow.Describe, onDescribe: (String) -> Unit
         onValueChange = { text = it },
         placeholder = { Text("What did you eat?") },
         minLines = 2,
+        trailingIcon = {
+            IconButton(onClick = { listen() }) {
+                Icon(Icons.Rounded.Mic, contentDescription = "Speak your meal", tint = MaterialTheme.colorScheme.primary)
+            }
+        },
         modifier = Modifier.fillMaxWidth(),
     )
+    if (heardByVoice) {
+        Text(
+            "Check any dish names it misheard, then Estimate. Tap the mic again to add more.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+    if (voiceUnavailable) {
+        Text(
+            "Voice input isn't available on this phone. Check the Google app is installed and enabled.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
     Spacer(Modifier.height(10.dp))
-    Button(onClick = { onDescribe(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Estimate") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { listen() }, modifier = Modifier.height(50.dp)) {
+            Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (text.isBlank()) "Speak" else "Add more")
+        }
+        Button(onClick = { onDescribe(text) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f).height(50.dp)) { Text("Estimate") }
+    }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onPhoto, modifier = Modifier.weight(1f)) { Text("Take photo") }
         OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("From gallery") }

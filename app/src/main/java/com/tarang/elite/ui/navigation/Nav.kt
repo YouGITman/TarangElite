@@ -55,6 +55,12 @@ import com.tarang.elite.ui.train.TrainScreen
 import com.tarang.elite.ui.workout.WorkoutEditorScreen
 import com.tarang.elite.ui.workout.WorkoutScreen
 import androidx.navigation.NavHostController
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tarang.elite.TarangApp
+import com.tarang.elite.ui.components.Praise
+import java.time.LocalDate
 
 /** One icon family throughout: filled when selected, outlined when not. */
 private data class TopTab(
@@ -81,6 +87,24 @@ fun RootScaffold() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hierarchy?.any { it.route in topRoutes } == true
+
+    // Shortcuts from the welcome screen. Fuel consumes its own two so it can open the sheet.
+    val container = (LocalContext.current.applicationContext as TarangApp).container
+    val pendingAction by QuickActions.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingAction) {
+        when (pendingAction) {
+            QuickAction.ADD_FOOD, QuickAction.SPEAK_MEAL -> navController.navigateToTab("fuel")
+            QuickAction.TRAIN -> { navController.navigateToTab("train"); QuickActions.consume(QuickAction.TRAIN) }
+            QuickAction.BREATHE -> { navController.navigate("breathing"); QuickActions.consume(QuickAction.BREATHE) }
+            QuickAction.COACH -> { navController.navigate("coach/today"); QuickActions.consume(QuickAction.COACH) }
+            QuickAction.WATER -> {
+                container.tracking.addWater(LocalDate.now().toString(), 250)
+                feedback.success("+250 ml. " + Praise.water.random())
+                QuickActions.consume(QuickAction.WATER) // last: clearing restarts this effect
+            }
+            null -> Unit
+        }
+    }
 
     val currentTab = topTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.route
 
