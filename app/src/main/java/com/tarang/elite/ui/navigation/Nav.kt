@@ -55,6 +55,14 @@ import com.tarang.elite.ui.train.TrainScreen
 import com.tarang.elite.ui.workout.WorkoutEditorScreen
 import com.tarang.elite.ui.workout.WorkoutScreen
 import androidx.navigation.NavHostController
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.tarang.elite.data.settings.AppMeta
+import com.tarang.elite.ui.help.GuideScreen
+import com.tarang.elite.ui.help.IntroScreen
+import com.tarang.elite.ui.help.WhatsNewScreen
+import com.tarang.elite.ui.help.WhatsNewSheet
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,6 +112,25 @@ fun RootScaffold() {
             }
             null -> Unit
         }
+    }
+
+    // After the welcome overlay: first-run tour, otherwise a one-off "what's new" after an update.
+    val appContext = LocalContext.current.applicationContext
+    val meta = remember { AppMeta(appContext) }
+    val welcomeDone by AppMeta.welcomeDone.collectAsStateWithLifecycle()
+    var showWhatsNew by remember { mutableStateOf(false) }
+    LaunchedEffect(welcomeDone) {
+        if (!welcomeDone) return@LaunchedEffect
+        when {
+            !meta.introSeen -> if (navController.currentDestination?.route != "intro") navController.navigate("intro")
+            meta.lastSeenVersion != meta.currentVersion -> showWhatsNew = true
+        }
+    }
+    if (showWhatsNew) {
+        WhatsNewSheet(
+            onDismiss = { meta.markCurrentSeen(); showWhatsNew = false },
+            onSeeAll = { meta.markCurrentSeen(); showWhatsNew = false; navController.navigate("whatsNew") },
+        )
     }
 
     val currentTab = topTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.route
@@ -194,8 +221,19 @@ fun RootScaffold() {
                     onOpenProfile = { navController.navigate("profile") },
                     onOpenReminders = { navController.navigate("reminders") },
                     onOpenCoach = { navController.navigate("coach/today") },
+                    onOpenWhatsNew = { navController.navigate("whatsNew") },
+                    onOpenGuide = { navController.navigate("guide") },
+                    onOpenTour = { navController.navigate("intro") },
                 )
             }
+            composable("whatsNew") { WhatsNewScreen(onBack = { navController.popBackStack() }) }
+            composable("guide") {
+                GuideScreen(
+                    onBack = { navController.popBackStack() },
+                    onReplayTour = { navController.navigate("intro") },
+                )
+            }
+            composable("intro") { IntroScreen(onDone = { navController.popBackStack() }) }
             composable("train") {
                 TrainScreen(
                     onOpenWorkout = { id -> navController.navigate("workout/$id") },

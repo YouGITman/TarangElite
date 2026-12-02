@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tarang.elite.TarangApp
+import com.tarang.elite.data.settings.AppMeta
 import com.tarang.elite.ui.components.QuickTileLarge
 import com.tarang.elite.ui.components.quickShortcuts
 import com.tarang.elite.ui.navigation.QuickAction
@@ -108,7 +109,10 @@ fun WelcomeOverlay(
     autoContinueMillis: Int = 9_000,
 ) {
     var visible by rememberSaveable { mutableStateOf(true) }
-    if (!visible) return
+    if (!visible) {
+        LaunchedEffect(Unit) { AppMeta.setWelcomeDone() }
+        return
+    }
 
     val context = LocalContext.current
     val view = LocalView.current

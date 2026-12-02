@@ -17,6 +17,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +58,9 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenCoach: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenTour: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as TarangApp
     val repo = app.container.settings
@@ -135,6 +141,20 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            item { SectionLabel("Help & updates", modifier = Modifier.padding(top = 10.dp)) }
+            item {
+                NavRow(Icons.Rounded.NewReleases, MaterialTheme.colorScheme.primary, "What's new",
+                    "You're on v$version. See what changed in each update.", onOpenWhatsNew)
+            }
+            item {
+                NavRow(Icons.Rounded.Slideshow, Cyan, "Welcome tour",
+                    "The six-screen introduction to the app", onOpenTour)
+            }
+            item {
+                NavRow(Icons.AutoMirrored.Rounded.MenuBook, Emerald, "How to use",
+                    "Step-by-step instructions for every part of the app", onOpenGuide)
             }
 
             item { SectionLabel("How things work", modifier = Modifier.padding(top = 10.dp)) }
