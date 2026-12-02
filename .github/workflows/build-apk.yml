@@ -48,6 +48,6 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest TarangElite.apk \
             --target "$GITHUB_SHA" \
-            --title "Tarang Elite v$VERSION" \
+            --title "Elite v$VERSION" \
             --notes "v$VERSION, built $(date -u '+%d %b %Y %H:%M') UTC from ${GITHUB_SHA::7}. Download TarangElite.apk on your Pixel and tap to install." \
             --latest

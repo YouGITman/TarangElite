@@ -1,4 +1,4 @@
-# TARANG ELITE — Native Android
+# ELITE — Native Android
 
 Your personal training system, rebuilt as a native Android app in Kotlin + Jetpack Compose. Built for the Pixel 10 Pro XL, with automatic Garmin sync via Health Connect, a daily Recovery Score, mental health check-ins, and a 4-7-8 breathing coach.
 
@@ -34,7 +34,7 @@ The repo ships with a GitHub Actions pipeline that builds and signs a release AP
 Garmin syncs to the app **automatically** via Android Health Connect:
 
 1. On the phone, open **Garmin Connect** → More → Settings → **Health Connect** → turn it on and grant all categories (steps, heart rate, sleep, exercise, calories).
-2. Open **TARANG ELITE** → Today tab → **Connect Garmin data** → grant the requested permissions.
+2. Open **Elite** → Today tab → **Connect Garmin data** → grant the requested permissions.
 3. Done. The app syncs when you open it and every ~6 hours in the background.
 
 What syncs: steps, resting & continuous heart rate, HRV, sleep (with deep/REM stages), workouts, active calories.

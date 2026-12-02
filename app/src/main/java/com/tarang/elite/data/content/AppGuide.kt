@@ -8,6 +8,10 @@ data class Release(val version: String, val date: String, val title: String, val
 
 val releases: List<Release> = listOf(
     Release(
+        "4.10.1", "2 Dec 2026", "Now just Elite",
+        listOf("The app is renamed Elite on your home screen and throughout. Your data and settings are unchanged."),
+    ),
+    Release(
         "4.10.0", "2 Dec 2026", "Help, tour and what's new",
         listOf(
             "Settings now has Help & updates: this version history, a replayable welcome tour and a how-to guide.",
@@ -91,7 +95,7 @@ val releases: List<Release> = listOf(
     ),
     Release(
         "3.0.0", "12 Jun 2026", "Native Android",
-        listOf("First native Tarang Elite build with Health Connect for Garmin data."),
+        listOf("First native Elite build with Health Connect for Garmin data."),
     ),
 )
 
@@ -165,7 +169,7 @@ val guideTopics: List<GuideTopic> = listOf(
         "Garmin and Health Connect", "Getting your watch data in",
         listOf(
             "In the Garmin Connect app, turn on Health Connect syncing.",
-            "On Today, grant Tarang Elite read access when asked.",
+            "On Today, grant Elite read access when asked.",
             "Data refreshes each time you open the app and in the background.",
         ),
     ),

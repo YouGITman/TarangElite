@@ -150,7 +150,7 @@ object ReminderNotifications {
         )
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setContentTitle(reminder.title)
-            .setContentText("Tarang Elite")
+            .setContentText("Elite")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Flip to true if you'd rather have Material You wallpaper theming
- * instead of the Tarang Elite amber/slate identity.
+ * instead of the Elite amber/slate identity.
  */
 private const val USE_DYNAMIC_COLOUR = false
 

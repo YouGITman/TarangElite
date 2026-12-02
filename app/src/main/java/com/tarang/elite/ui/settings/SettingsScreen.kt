@@ -169,7 +169,7 @@ fun SettingsScreen(
 
             item {
                 Text(
-                    "Tarang Elite $version",
+                    "Elite $version",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),

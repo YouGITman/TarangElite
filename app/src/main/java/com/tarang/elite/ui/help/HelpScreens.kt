@@ -236,7 +236,7 @@ private data class TourPage(val icon: ImageVector, val tint: Color, val title: S
 
 @Composable
 private fun tourPages() = listOf(
-    TourPage(Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary, "Welcome to Tarang Elite",
+    TourPage(Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary, "Welcome to Elite",
         "Training, food, mind and recovery in one calm place. Built for you, with your Garmin data at its heart."),
     TourPage(Icons.Rounded.WbSunny, Cyan, "Today",
         "Your recovery, today's session, water and check-in. The shortcut tiles at the top do the common jobs in one tap."),

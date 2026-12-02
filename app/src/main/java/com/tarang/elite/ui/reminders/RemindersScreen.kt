@@ -199,7 +199,7 @@ fun RemindersScreen(onBack: () -> Unit) {
                 item {
                     SectionCard(title = "Notifications are off", icon = Icons.Rounded.NotificationsOff, accent = Rose) {
                         Text(
-                            "Reminders can't appear until you allow notifications for Tarang Elite.",
+                            "Reminders can't appear until you allow notifications for Elite.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
