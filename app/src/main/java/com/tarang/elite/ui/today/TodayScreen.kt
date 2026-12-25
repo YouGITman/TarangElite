@@ -75,6 +75,7 @@ import com.tarang.elite.ui.health.MetricDetailSheet
 import com.tarang.elite.ui.health.WorkoutDetailSheet
 import com.tarang.elite.ui.components.IconTile
 import com.tarang.elite.ui.components.ProgressRing
+import com.tarang.elite.R
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.SectionLabel
 import com.tarang.elite.ui.components.StatChip
@@ -267,11 +268,13 @@ private fun Header(state: TodayUiState, onOpenReminders: () -> Unit, onOpenSetti
             Text(
                 state.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)).uppercase(Locale.UK),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Gold,
+                letterSpacing = 1.5.sp,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 state.profile.firstName.ifBlank { null }?.let { "$greeting, $it" } ?: greeting,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
             )
         }
         IconButton(onClick = onOpenReminders) {
@@ -348,7 +351,7 @@ private fun StreakDialog(streak: StreakInfo, onDismiss: () -> Unit) {
 
 @Composable
 private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit, onOpenMetric: (Metric) -> Unit) {
-    SectionCard {
+    SectionCard(art = R.drawable.motif_recovery) {
         val recovery = state.recovery
         if (recovery == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -452,7 +455,7 @@ private fun SessionCard(
     val session = state.session
     if (session == null) {
         if (state.loaded) {
-            SectionCard(title = "Today's session") {
+            SectionCard(title = "Today's session", art = R.drawable.motif_session) {
                 Text("Setting up your plan…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -462,7 +465,7 @@ private fun SessionCard(
     val kind = day.dayKind
     val accent = kindColor(kind)
 
-    SectionCard {
+    SectionCard(art = R.drawable.motif_session) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(kindIcon(kind), accent)
             Spacer(Modifier.width(12.dp))
@@ -679,7 +682,7 @@ private fun GarminSection(
             }
         }
     } else if (hcState.checked) {
-        SectionCard {
+        SectionCard(art = R.drawable.motif_garmin) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconTile(Icons.Rounded.Watch, Cyan)
                 Spacer(Modifier.width(14.dp))
@@ -710,7 +713,7 @@ private fun GarminSection(
 private fun WaterCard(waterMl: Int, target: WaterTarget, onAdd: (Int) -> Unit) {
     val progress = waterMl / target.ml.toFloat()
     val done = waterMl >= target.ml
-    SectionCard {
+    SectionCard(art = R.drawable.motif_water) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ProgressRing(progress = progress, colour = Cyan, stroke = 8.dp, modifier = Modifier.size(72.dp)) {
                 Icon(

@@ -43,6 +43,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.tarang.elite.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -107,10 +111,13 @@ fun SectionCard(
     titleEmoji: String? = null,
     icon: ImageVector? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
+    /** Optional painted motif (a drawable res id) that glows on the card's right. */
+    art: Int? = null,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val panelShape = RoundedCornerShape(20.dp)
+    val panelHigh = MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -118,39 +125,62 @@ fun SectionCard(
         shape = panelShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(
-            Modifier
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            MaterialTheme.colorScheme.surfaceContainer,
+        Box(Modifier.border(1.dp, Color.White.copy(alpha = 0.05f), panelShape)) {
+            // Layer 1: the panel gradient.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(panelHigh, MaterialTheme.colorScheme.surfaceContainer),
                         ),
                     ),
+            )
+            // Layer 2: the motif, anchored right, with a scrim protecting the text column.
+            if (art != null) {
+                Image(
+                    painter = painterResource(art),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterEnd,
+                    alpha = 0.9f,
+                    modifier = Modifier.matchParentSize(),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.05f), panelShape)
-                .padding(18.dp),
-        ) {
-            if (title != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (icon != null) {
-                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                    } else if (titleEmoji != null) {
-                        Text(titleEmoji, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = accent,
-                        modifier = Modifier.weight(1f),
-                    )
-                    trailing?.invoke()
-                }
-                Spacer(Modifier.size(12.dp))
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                0f to panelHigh,
+                                0.45f to panelHigh.copy(alpha = 0.55f),
+                                0.8f to Color.Transparent,
+                            ),
+                        ),
+                )
             }
-            content()
+            // Layer 3: the content.
+            Column(Modifier.padding(18.dp)) {
+                if (title != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) {
+                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                        } else if (titleEmoji != null) {
+                            Text(titleEmoji, style = MaterialTheme.typography.titleLarge)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = accent,
+                            modifier = Modifier.weight(1f),
+                        )
+                        trailing?.invoke()
+                    }
+                    Spacer(Modifier.size(12.dp))
+                }
+                content()
+            }
         }
     }
 }

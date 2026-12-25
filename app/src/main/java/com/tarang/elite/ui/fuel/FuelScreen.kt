@@ -78,6 +78,7 @@ import com.tarang.elite.domain.Nutrient
 import com.tarang.elite.domain.portion
 import com.tarang.elite.ui.components.ExpandableCard
 import com.tarang.elite.ui.components.ScreenHeader
+import com.tarang.elite.R
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.SectionLabel
 import com.tarang.elite.ui.components.Praise
@@ -347,7 +348,7 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
 private fun IntakeCard(totals: Map<Nutrient, Double>, goals: Map<Nutrient, Goal>) {
     val kcal = totals[Nutrient.KCAL] ?: 0.0
     val kcalGoal = goals[Nutrient.KCAL]?.amount ?: 2000.0
-    SectionCard {
+    SectionCard(art = R.drawable.motif_fuel) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${kcal.roundToInt()}", style = MaterialTheme.typography.displaySmall)
             Spacer(Modifier.width(6.dp))
@@ -412,7 +413,7 @@ private fun NutrientGroupCard(
     foodCount: Int,
     goals: Map<Nutrient, Goal>,
 ) {
-    SectionCard(title = title, icon = icon, accent = accent) {
+    SectionCard(title = title, icon = icon, accent = accent, art = R.drawable.motif_fuel) {
         NutrientRows(nutrients, totals, known, foodCount, goals)
     }
 }
@@ -674,7 +675,7 @@ private fun FoodGuideCard() {
 @Composable
 private fun HonestyLog(recent: List<BadFoodEntity>, onLog: (String) -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
-    SectionCard(title = "Honesty log", icon = Icons.Rounded.EditNote, accent = Rose) {
+    SectionCard(title = "Honesty log", icon = Icons.Rounded.EditNote, accent = Rose, art = R.drawable.motif_coach) {
         Text("Log slips, no judgement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

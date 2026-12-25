@@ -34,6 +34,7 @@ import com.tarang.elite.data.content.MindContent
 import com.tarang.elite.data.db.MeditationDayEntity
 import com.tarang.elite.data.repo.TrackingRepository
 import com.tarang.elite.ui.components.ExpandableCard
+import com.tarang.elite.R
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.ScreenHeader
 import com.tarang.elite.ui.components.SectionLabel
@@ -225,7 +226,7 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
         // Story
         item {
             val story = MindContent.stories[storyIndex % MindContent.stories.size]
-            SectionCard(title = story.title, titleEmoji = "📖", accent = Emerald) {
+            SectionCard(title = story.title, titleEmoji = "📖", accent = Emerald, art = R.drawable.motif_meditation) {
                 Text(story.content, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(
@@ -275,7 +276,7 @@ private fun MeditationGuideCard(
 
 @Composable
 private fun HumanDoorCard() {
-    SectionCard(title = "A human, when you're ready", icon = Icons.Rounded.Handshake, accent = Emerald) {
+    SectionCard(title = "A human, when you're ready", icon = Icons.Rounded.Handshake, accent = Emerald, art = R.drawable.motif_coach) {
         Text(
             "The app holds the plan and the numbers. A personal trainer or physio sees what an app can't: " +
                 "the form, the compensations, the thing you're avoiding. No pressure. The door is simply open.",

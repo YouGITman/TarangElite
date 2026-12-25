@@ -33,6 +33,18 @@ function athlete(fx, fy, u, fill) {
   </g>`;
 }
 
+// Motif: transparent background, just the painted subject (glows on a card's right side).
+function motif(defs, body) {
+  const w = 560, h = 360;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000" flood-opacity="0.3"/></filter>
+${defs}
+</defs>
+${body}
+</svg>`;
+}
+
 const T = 540, TH = 320, H = 1040, HH = 440;
 
 const art = {
@@ -173,6 +185,76 @@ const art = {
      <g transform="translate(770,150) rotate(14)"><path d="M0 -58 L46 0 L0 62 L-46 0 Z" fill="#2B4A74" filter="url(#soft)"/><path d="M0 -58 L0 62 M-46 0 L46 0" stroke="#1C3357" stroke-width="3"/><circle cx="0" cy="3" r="7" fill="#D4A547"/><path d="M0 62 Q-34 130 -90 180" stroke="#30507C" stroke-width="3" fill="none"/></g>
      <path d="M0 330 Q520 295 1040 335 L1040 440 L0 440Z" fill="#C98A34"/>
      <path d="M0 370 Q520 345 1040 375 L1040 440 L0 440Z" fill="#B0762A"/>`),
+
+  motif_recovery: motif(
+    `<radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#F6D98C"/><stop offset="1" stop-color="#F6D98C" stop-opacity="0"/></radialGradient>`,
+    `<circle cx="400" cy="150" r="150" fill="url(#g)"/><circle cx="400" cy="150" r="58" fill="#F2C86A"/>
+     <path d="M200 300 Q320 232 440 288 T640 300 L640 360 L200 360Z" fill="#CB7A52" opacity=".85"/>`),
+
+  motif_water: motif('',
+    `<path d="M160 232 Q280 202 400 232 T640 232 L640 360 L160 360Z" fill="#5E86A8"/>
+     <path d="M160 272 Q280 247 400 272 T640 272 L640 360 L160 360Z" fill="#3C6388"/>
+     <path d="M400 108 C432 158 456 196 456 226 a56 56 0 0 1 -112 0 c0 -30 24 -68 56 -118Z" fill="#DCE9F2" filter="url(#soft)"/>
+     <ellipse cx="380" cy="196" rx="12" ry="26" fill="#fff" opacity=".5"/>`),
+
+  motif_garmin: motif('',
+    `<g fill="none" stroke-linecap="round">
+       <circle cx="400" cy="180" r="92" stroke="#2A3550" stroke-width="18"/>
+       <circle cx="400" cy="180" r="92" stroke="#6E9A74" stroke-width="18" stroke-dasharray="430 578" transform="rotate(-90 400 180)"/>
+       <circle cx="400" cy="180" r="64" stroke="#2A3550" stroke-width="18"/>
+       <circle cx="400" cy="180" r="64" stroke="#D4A547" stroke-width="18" stroke-dasharray="300 402" transform="rotate(-90 400 180)"/>
+       <circle cx="400" cy="180" r="36" stroke="#2A3550" stroke-width="18"/>
+       <circle cx="400" cy="180" r="36" stroke="#CB7A52" stroke-width="18" stroke-dasharray="150 226" transform="rotate(-90 400 180)"/>
+     </g>`),
+
+  motif_session: motif('',
+    `<circle cx="470" cy="120" r="44" fill="#E7C98A" opacity=".8"/>
+     <path d="M180 320 L300 170 L380 270 L470 160 L600 320 Z" fill="#3c2c54"/>
+     <path d="M300 170 L338 222 L262 222Z" fill="#F0E4D0" opacity=".85"/>`),
+
+  motif_meditation: motif(
+    `<radialGradient id="o" cx="50%" cy="46%" r="52%"><stop offset="0" stop-color="#F7E8C8"/><stop offset="55%" stop-color="#9385CC" stop-opacity=".6"/><stop offset="100%" stop-color="#9385CC" stop-opacity="0"/></radialGradient>`,
+    `${[150, 110, 74].map(r => `<circle cx="400" cy="180" r="${r}" fill="none" stroke="#C9BEE6" stroke-opacity=".3" stroke-width="2.5"/>`).join('')}
+     <circle cx="400" cy="180" r="100" fill="url(#o)"/><circle cx="400" cy="180" r="34" fill="#F5F1E8"/>`),
+
+  motif_fuel: motif(
+    `<linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3ECDB"/><stop offset="1" stop-color="#CFBD9C"/></linearGradient>
+     <radialGradient id="gr" cx="42%" cy="35%" r="75%"><stop offset="0" stop-color="#9BC06E"/><stop offset="1" stop-color="#4E7A3C"/></radialGradient>`,
+    `<path d="M300 180 a100 100 0 0 0 200 0 Z" fill="url(#bw)" filter="url(#soft)"/>
+     <ellipse cx="400" cy="180" rx="100" ry="26" fill="#BBA985"/>
+     <ellipse cx="400" cy="176" rx="90" ry="22" fill="url(#gr)"/>
+     <circle cx="366" cy="172" r="14" fill="#E8B24C"/><circle cx="438" cy="184" r="12" fill="#C0453A"/><circle cx="400" cy="166" r="9" fill="#EBD9A2"/>`),
+
+  motif_supplement: motif('',
+    `<path d="M360 240 C360 160 440 120 500 120 C500 200 420 240 360 240Z" fill="#6E9A74" filter="url(#soft)"/>
+     <path d="M360 240 C390 200 440 160 500 120" stroke="#3F6147" stroke-width="4" fill="none"/>
+     <g transform="rotate(35 410 210)"><rect x="372" y="196" width="76" height="34" rx="17" fill="#E6B24C"/><rect x="372" y="196" width="38" height="34" rx="17" fill="#F0E8DA"/></g>`),
+
+  motif_progress: motif('',
+    `<g fill="#EDE6D8"><circle cx="320" cy="90" r="2.5"/><circle cx="430" cy="70" r="2"/><circle cx="500" cy="120" r="2.4"/><circle cx="380" cy="140" r="1.8"/></g>
+     <polyline points="320,90 380,140 430,70 500,120" fill="none" stroke="#D4A547" stroke-opacity=".6" stroke-width="2"/>
+     <path d="M240 320 L360 180 L440 260 L520 170 L600 320 Z" fill="#2A3550"/>
+     <path d="M360 180 L398 232 L322 232Z" fill="#9FB0C8" opacity=".6"/>`),
+
+  motif_body: motif('',
+    `<g fill="#3a4a63" filter="url(#soft)">
+       <circle cx="400" cy="96" r="26"/>
+       <rect x="372" y="128" width="56" height="120" rx="20"/>
+       <rect x="378" y="240" width="18" height="90" rx="9"/><rect x="404" y="240" width="18" height="90" rx="9"/>
+       <rect x="356" y="140" width="16" height="80" rx="8"/><rect x="428" y="140" width="16" height="80" rx="8"/>
+     </g>`),
+
+  motif_mood: motif('',
+    `<path d="M300 258 A110 110 0 0 1 500 258" fill="none" stroke="#D4A547" stroke-opacity=".5" stroke-width="3"/>
+     <circle cx="400" cy="150" r="30" fill="#F2C86A"/>
+     <g fill="#9385CC">${[320, 360, 400, 440, 480].map(x => `<circle cx="${x}" cy="300" r="7"/>`).join('')}</g>`),
+
+  motif_coach: motif('',
+    `<path d="M400 120 L300 330 L500 330 Z" fill="#D4A547" opacity=".22"/>
+     <rect x="384" y="150" width="32" height="180" rx="5" fill="#F0E8DA" filter="url(#soft)"/>
+     <rect x="384" y="196" width="32" height="26" fill="#C2544A"/><rect x="384" y="252" width="32" height="26" fill="#C2544A"/>
+     <rect x="376" y="140" width="48" height="16" rx="5" fill="#D4A547"/>
+     <circle cx="400" cy="136" r="16" fill="#F7E6B2"/>`),
 };
 
 (async () => {
@@ -180,11 +262,13 @@ const art = {
   for (const [name, svg] of Object.entries(art)) {
     const m = svg.match(/width="(\d+)" height="(\d+)"/);
     const w = +m[1], h = +m[2];
+    const isMotif = name.startsWith('motif_');
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
-    await p.setContent(`<!doctype html><html><head><style>*{margin:0;padding:0}html,body{width:${w}px;height:${h}px;overflow:hidden;background:#000}</style></head><body>${svg}</body></html>`);
+    const bg = isMotif ? 'transparent' : '#000';
+    await p.setContent(`<!doctype html><html><head><style>*{margin:0;padding:0}html,body{width:${w}px;height:${h}px;overflow:hidden;background:${bg}}</style></head><body>${svg}</body></html>`);
     await p.waitForTimeout(150);
     const el = await p.$('svg');
-    await el.screenshot({ path: `app/src/main/res/drawable-nodpi/${name}.png` });
+    await el.screenshot({ path: `app/src/main/res/drawable-nodpi/${name}.png`, omitBackground: isMotif });
     await p.close();
     console.log('rendered', name, w + 'x' + h);
   }

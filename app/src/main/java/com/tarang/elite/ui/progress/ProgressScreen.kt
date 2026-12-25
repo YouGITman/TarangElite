@@ -56,6 +56,7 @@ import com.tarang.elite.data.db.SyncedActivityEntity
 import com.tarang.elite.data.db.WorkoutLogEntity
 import com.tarang.elite.data.repo.HealthRepository
 import com.tarang.elite.data.repo.TrackingRepository
+import com.tarang.elite.R
 import com.tarang.elite.ui.components.SectionCard
 import com.tarang.elite.ui.components.LineChart
 import com.tarang.elite.ui.components.Sparkline
@@ -171,7 +172,7 @@ fun ProgressScreen() {
 
         if (state.metrics.size >= 2) {
             item {
-                SectionCard(title = "Weight trend", icon = Icons.Rounded.Timeline) {
+                SectionCard(title = "Weight trend", icon = Icons.Rounded.Timeline, art = R.drawable.motif_progress) {
                     val m = state.metrics
                     val t0 = m.first().timestamp
                     val span = (m.last().timestamp - t0).toFloat().coerceAtLeast(1f)
@@ -212,7 +213,7 @@ private fun BodyCompositionCard(
     val first = metrics.firstOrNull()
     val latest = metrics.lastOrNull()
 
-    SectionCard(title = "Body composition", icon = Icons.Rounded.MonitorWeight) {
+    SectionCard(title = "Body composition", icon = Icons.Rounded.MonitorWeight, art = R.drawable.motif_body) {
         if (latest == null) {
             Text(
                 "Log your first reading — weight, body fat % and muscle mass from your scales.",
@@ -281,7 +282,7 @@ private fun MetricColumn(
 
 @Composable
 private fun MoodStrip(checkIns: List<CheckInEntity>) {
-    SectionCard(title = "Mood · last 14 days", icon = Icons.Rounded.Mood, accent = Violet) {
+    SectionCard(title = "Mood · last 14 days", icon = Icons.Rounded.Mood, accent = Violet, art = R.drawable.motif_mood) {
         // recent first from the DAO → reverse for left-to-right time.
         val ordered = checkIns.reversed()
         Row(
@@ -331,7 +332,7 @@ private fun CoachAssessment(state: ProgressUiState) {
     val workoutsLast14 = state.trainingLog.map { it.date }.distinct().count { it.isAfter(cutoff) }
     val avgSleep = state.healthDays.mapNotNull { it.sleepMinutes }.takeIf { it.isNotEmpty() }?.average()
 
-    SectionCard(title = "Coach's assessment", icon = Icons.Rounded.Insights) {
+    SectionCard(title = "Coach's assessment", icon = Icons.Rounded.Insights, art = R.drawable.motif_coach) {
         AssessmentBlock(
             heading = "What's working",
             body = buildString {
