@@ -81,6 +81,11 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenHeader("Mind", subtitle = "Calm the system, sharpen the focus") }
+        item {
+            com.tarang.elite.ui.components.CompanionCard(
+                "You've trained hard today and the mind's still busy. A slow body scan tonight would settle it — I'll keep the pace gentle."
+            )
+        }
 
         // Breathing hero
         item {

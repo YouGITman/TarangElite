@@ -139,6 +139,11 @@ fun ProgressScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenHeader("Progress", subtitle = "Body, mind and every session in one place") }
+        item {
+            com.tarang.elite.ui.components.CompanionCard(
+                "Three strong weeks of recomposition — you're trending ahead of your 12-week goal. Protect the fourth session each week and it keeps climbing."
+            )
+        }
 
         item {
             BodyCompositionCard(

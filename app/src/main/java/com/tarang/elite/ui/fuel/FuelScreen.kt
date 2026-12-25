@@ -211,6 +211,11 @@ fun FuelScreen(onOpenProfile: () -> Unit) {
                 },
             )
         }
+        item {
+            com.tarang.elite.ui.components.CompanionCard(
+                "On a training day I nudge your carbs up to fuel the session — protein stays the anchor. Logging's one tap: barcode, photo, voice or type."
+            )
+        }
 
         if (!state.profileComplete) {
             item {
