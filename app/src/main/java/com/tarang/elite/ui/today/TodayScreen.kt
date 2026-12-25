@@ -91,8 +91,10 @@ import com.tarang.elite.ui.theme.Rose
 import com.tarang.elite.ui.theme.Violet
 import com.tarang.elite.ui.theme.Fern
 import com.tarang.elite.ui.theme.Gold
+import com.tarang.elite.ui.theme.Ink
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
@@ -157,7 +159,7 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state, onOpenReminders, onOpenSettings) }
@@ -1017,13 +1019,35 @@ private fun DayArc(state: TodayUiState) {
                 ) {
                     Box(
                         Modifier
-                            .size(22.dp)
+                            .size(26.dp)
                             .clip(CircleShape)
                             .background(
-                                if (s.done) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
+                                if (s.done) Brush.verticalGradient(listOf(Gold, Gold.copy(alpha = 0.78f)))
+                                else Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.surface,
+                                    ),
+                                ),
+                            )
+                            .border(
+                                1.5.dp,
+                                if (s.done) Gold.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                CircleShape,
                             ),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(if (s.done) 8.dp else 5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (s.done) Ink
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                ),
+                        )
+                    }
                     Text(
                         s.label,
                         style = MaterialTheme.typography.labelSmall,
