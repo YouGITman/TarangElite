@@ -171,14 +171,27 @@ fun ExpandableCard(
         animationSpec = tween(220),
         label = "chevron",
     )
+    val exShape = RoundedCornerShape(20.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(10.dp, exShape, clip = false)
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-        shape = MaterialTheme.shapes.medium,
+        shape = exShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column {
+        Column(
+            Modifier
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.05f), exShape),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
