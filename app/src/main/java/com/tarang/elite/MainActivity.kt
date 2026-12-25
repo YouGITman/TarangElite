@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.tarang.elite.ui.components.FeedbackHost
 import com.tarang.elite.ui.navigation.RootScaffold
+import com.tarang.elite.ui.welcome.EliteSplash
 import com.tarang.elite.ui.welcome.WelcomeOverlay
 import com.tarang.elite.ui.theme.TarangTheme
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     FeedbackHost { RootScaffold() }
                     WelcomeOverlay()
+                    EliteSplash()
                 }
             }
         }
