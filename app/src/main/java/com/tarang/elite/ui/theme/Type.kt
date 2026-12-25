@@ -6,78 +6,85 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+// iSHKiY identity: a serif (Lora-like) for display + headlines, sans for
+// body and UI labels. FontFamily.Serif maps to the device's serif (Noto
+// Serif on Pixel) — reliable, no downloaded fonts. Swap to Google Fonts
+// Lora/Fraunces later if desired.
+private val Serif = FontFamily.Serif
+private val Sans = FontFamily.SansSerif
+
 val TarangTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Black,
-        fontSize = 52.sp,
-        letterSpacing = (-1).sp,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 34.sp,
+        fontFamily = Serif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 46.sp,
         letterSpacing = (-0.5).sp,
     ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    displaySmall = TextStyle(
+        fontFamily = Serif,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
+        fontSize = 32.sp,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = Serif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 25.sp,
         letterSpacing = (-0.25).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
+        fontFamily = Serif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 21.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontFamily = Serif,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         letterSpacing = 0.1.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         letterSpacing = 0.2.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Sans,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         letterSpacing = 0.5.sp,
