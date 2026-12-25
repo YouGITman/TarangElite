@@ -2,36 +2,44 @@ package com.tarang.elite.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand
-val Amber400 = Color(0xFFE2BC6E)
-val Amber500 = Color(0xFFD4A547)
+// ── iSHKiY identity palette ─────────────────────────────────────────────
+// Ink / Bone / Gold, with Fern + Clay accents. Names kept stable so the
+// whole app re-skins without touching call sites.
+
+// Brand (gold)
+val Gold = Color(0xFFD4A547)
+val Amber500 = Gold               // primary
+val Amber400 = Color(0xFFE0B45C)  // lighter gold
 val Amber200 = Color(0xFFF0DFB6)
 val AmberDeep = Color(0xFF3D2E0C)
-val OnAmber = Color(0xFF1E1606)
+val OnAmber = Color(0xFF241705)
 
-// Base
-val Ink = Color(0xFF0F1628)
-val Surface1 = Color(0xFF172238)
-val Surface2 = Color(0xFF1D2A44)
-val Surface3 = Color(0xFF253556)
-val OutlineSlate = Color(0xFF2E4168)
-val TextPrimary = Color(0xFFEFF4FF)
-val TextSecondary = Color(0xFFA3B3CE)
+// Base — iSHKiY navy + bone
+val Ink = Color(0xFF0F1E3D)
+val Bone = Color(0xFFF5F1E8)
+val Surface1 = Color(0xFF152A4E)
+val Surface2 = Color(0xFF1B3059)
+val Surface3 = Color(0xFF22395F)
+val OutlineSlate = Color(0xFF2A3F66)
+val TextPrimary = Color(0xFFF2ECDE)   // bone-tinted
+val TextSecondary = Color(0xFFAEB9CE)
 
-// Gym vs home accents
+// Home vs gym accents
 val GymBlue = Color(0xFF7AA7FF)
-val HomeGreen = Color(0xFF5FD3A6)
+val HomeGreen = Color(0xFF6EA873)
 
-// Accents
-val Emerald = Color(0xFF34D399)
-val EmeraldDeep = Color(0xFF064E3B)
-val Cyan = Color(0xFF22D3EE)
-val CyanDeep = Color(0xFF155E75)
-val Violet = Color(0xFFA78BFA)
-val Rose = Color(0xFFFB7185)
-val RoseDeep = Color(0xFF6B1D2A)
+// Accents — fern, clay + the originals kept for existing call sites
+val Fern = Color(0xFF6E9A74)
+val Clay = Color(0xFFCB7A52)
+val Emerald = Color(0xFF6E9A74)
+val EmeraldDeep = Color(0xFF203A26)
+val Cyan = Color(0xFF4FB4C4)
+val CyanDeep = Color(0xFF17424B)
+val Violet = Color(0xFF9385CC)
+val Rose = Color(0xFFD98268)
+val RoseDeep = Color(0xFF5A2A1E)
 
-// Recovery gradient stops
-val ScoreLow = Color(0xFFF87171)
-val ScoreMid = Color(0xFFE2BC6E)
-val ScoreHigh = Color(0xFF34D399)
+// Recovery / readiness gradient stops
+val ScoreLow = Color(0xFFCB7A52)
+val ScoreMid = Color(0xFFD4A547)
+val ScoreHigh = Color(0xFF6E9A74)
