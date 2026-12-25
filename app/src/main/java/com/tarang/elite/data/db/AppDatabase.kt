@@ -26,8 +26,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SupplementEntity::class,
         SupplementLogEntity::class,
         CoachMessageEntity::class,
+        NiggleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,6 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun foodDao(): FoodDao
     abstract fun supplementDao(): SupplementDao
     abstract fun coachDao(): CoachDao
+    abstract fun niggleDao(): NiggleDao
 
     companion object {
         /**
@@ -140,9 +142,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v5 → v6: mobility niggles & injuries the user manages. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `niggles` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `area` TEXT NOT NULL, " +
+                        "`severity` INTEGER NOT NULL, `note` TEXT NOT NULL, `active` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tarang_elite.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

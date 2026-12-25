@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Shortcuts fired from the welcome screen (and anywhere else that wants a one-tap jump). */
-enum class QuickAction { ADD_FOOD, SPEAK_MEAL, WATER, TRAIN, BREATHE, COACH }
+enum class QuickAction { ADD_FOOD, SPEAK_MEAL, WATER, TRAIN, BREATHE, COACH, MOBILITY }
 
 /**
  * One pending shortcut at a time. The root scaffold handles navigation; the destination

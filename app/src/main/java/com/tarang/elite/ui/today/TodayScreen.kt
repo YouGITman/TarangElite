@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tarang.elite.TarangApp
+import com.tarang.elite.data.db.NiggleEntity
+import androidx.compose.ui.platform.LocalContext
 import com.tarang.elite.data.content.DayKind
 import com.tarang.elite.data.content.Place
 import com.tarang.elite.data.content.dayKind
@@ -867,6 +869,8 @@ private fun companionLine(g: Gear, advice: String?): String = when (g) {
 private fun GearSection(state: TodayUiState, gear: Gear, onSelect: (Gear) -> Unit) {
     val accent = gearAccent(gear)
     val onAccent = Color(0xFF11203B)
+    val app = LocalContext.current.applicationContext as TarangApp
+    val activeNiggles by app.container.niggles.active().collectAsStateWithLifecycle(initialValue = emptyList())
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -953,9 +957,34 @@ private fun GearSection(state: TodayUiState, gear: Gear, onSelect: (Gear) -> Uni
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (activeNiggles.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            niggleCoachLine(activeNiggles),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = accent,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Companion acknowledgement of anything the user has flagged as sore or injured. */
+private fun niggleCoachLine(niggles: List<NiggleEntity>): String {
+    val areas = niggles.sortedByDescending { it.severity }.map { it.area.lowercase(Locale.UK) }
+    val worst = niggles.maxOf { it.severity }
+    val list = when (areas.size) {
+        1 -> areas[0]
+        2 -> "${areas[0]} and ${areas[1]}"
+        else -> "${areas[0]}, ${areas[1]} and more"
+    }
+    return if (worst >= 3) {
+        "Protecting your $list today — I'll work training around it. Mobility's in the tile above."
+    } else {
+        "Minding your $list today — I'll keep the load sensible, and there's mobility work in the tile above."
     }
 }
 

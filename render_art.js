@@ -66,6 +66,21 @@ const art = {
      <path d="M250 158 q9 -16 -3 -30 M288 152 q10 -16 0 -32" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>
      <circle cx="470" cy="206" r="24" fill="#D98C3E"/><circle cx="462" cy="198" r="8" fill="#E9B16A" opacity=".7"/>`),
 
+  tile_mobility: wrap(T, TH,
+    `<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E9A74"/><stop offset="1" stop-color="#2F4F3A"/></linearGradient>
+     <radialGradient id="gl" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#CFE3C2" stop-opacity=".5"/><stop offset="1" stop-color="#CFE3C2" stop-opacity="0"/></radialGradient>
+     <linearGradient id="fig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20362A"/><stop offset="1" stop-color="#12201A"/></linearGradient>`,
+    `<rect width="${T}" height="${TH}" fill="url(#s)"/>
+     <circle cx="270" cy="150" r="150" fill="url(#gl)"/>
+     <g fill="url(#fig)" filter="url(#soft)">
+       <circle cx="252" cy="96" r="26"/>
+       <path d="M224 134 Q270 120 318 138 L306 250 L240 250 Z"/>
+       <path d="M300 150 Q214 150 196 176" stroke="url(#fig)" stroke-width="22" fill="none" stroke-linecap="round"/>
+       <path d="M214 176 Q250 150 286 162" stroke="url(#fig)" stroke-width="18" fill="none" stroke-linecap="round"/>
+       <path d="M248 250 L240 300 M298 250 L306 300" stroke="url(#fig)" stroke-width="24" fill="none" stroke-linecap="round"/>
+     </g>
+     <path d="M196 176 l-10 -6 m10 6 l-2 -11" stroke="#CFE3C2" stroke-opacity=".55" stroke-width="4" fill="none" stroke-linecap="round"/>`),
+
   tile_speak: wrap(T, TH,
     `<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E8A66"/><stop offset="1" stop-color="#2F5C44"/></linearGradient>`,
     `<rect width="${T}" height="${TH}" fill="url(#s)"/>

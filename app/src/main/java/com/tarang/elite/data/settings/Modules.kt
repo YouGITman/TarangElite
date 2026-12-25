@@ -19,6 +19,7 @@ enum class Module(
     val group: ModuleGroup,
     val defaultOn: Boolean,
 ) {
+    MOBILITY("mobility", "Mobility & niggles", "Log niggles and injuries, follow mobility routines, and let your coach work around them.", ModuleGroup.MOVEMENT, true),
     VOICE_MEAL("voice_meal", "Speak a meal", "A voice tile on Today to log food by talking.", ModuleGroup.NOURISH, true),
     HYDRATION("hydration", "Hydration", "A quick water top-up tile on Today.", ModuleGroup.NOURISH, true),
     BREATHE("breathe", "Breathwork", "A three-minute breath tile on Today for a steadier reset.", ModuleGroup.MIND, true),

@@ -24,6 +24,8 @@ class AppContainer(context: Context) {
     val healthConnect: HealthConnectManager = HealthConnectManager(context)
     val healthDetails: HealthDetails = HealthDetails(healthConnect)
     val tracking: TrackingRepository = TrackingRepository(database)
+    val niggles: com.tarang.elite.data.mobility.NiggleRepository =
+        com.tarang.elite.data.mobility.NiggleRepository(database)
     val healthRepo: HealthRepository = HealthRepository(healthConnect, database)
     val programme: ProgrammeRepository = ProgrammeRepository(database)
     val profile: ProfileRepository = ProfileRepository(context.applicationContext)

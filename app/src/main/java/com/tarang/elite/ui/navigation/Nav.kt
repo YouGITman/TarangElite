@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.settings.SettingsScreen
 import com.tarang.elite.ui.setup.SetupScreen
+import com.tarang.elite.ui.mobility.MobilityScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -107,6 +108,7 @@ fun RootScaffold() {
             QuickAction.TRAIN -> { navController.navigateToTab("train"); QuickActions.consume(QuickAction.TRAIN) }
             QuickAction.BREATHE -> { navController.navigate("breathing"); QuickActions.consume(QuickAction.BREATHE) }
             QuickAction.COACH -> { navController.navigate("coach/today"); QuickActions.consume(QuickAction.COACH) }
+            QuickAction.MOBILITY -> { navController.navigate("mobility"); QuickActions.consume(QuickAction.MOBILITY) }
             QuickAction.WATER -> {
                 container.tracking.addWater(LocalDate.now().toString(), 250)
                 feedback.success("+250 ml. " + Praise.water.random())
@@ -231,6 +233,7 @@ fun RootScaffold() {
                 )
             }
             composable("setup") { SetupScreen(onBack = { navController.popBackStack() }) }
+            composable("mobility") { MobilityScreen(onBack = { navController.popBackStack() }) }
             composable("cloud") { CloudScreen(onBack = { navController.popBackStack() }) }
             composable("whatsNew") { WhatsNewScreen(onBack = { navController.popBackStack() }) }
             composable("guide") {

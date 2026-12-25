@@ -253,3 +253,21 @@ interface CoachDao {
     @Query("DELETE FROM coach_messages WHERE timestamp < :before")
     suspend fun deleteOlderThan(before: Long)
 }
+
+@Dao
+interface NiggleDao {
+    @Query("SELECT * FROM niggles ORDER BY active DESC, severity DESC, updatedAt DESC")
+    fun all(): Flow<List<NiggleEntity>>
+
+    @Query("SELECT * FROM niggles WHERE active = 1 ORDER BY severity DESC, updatedAt DESC")
+    fun active(): Flow<List<NiggleEntity>>
+
+    @Upsert
+    suspend fun upsert(niggle: NiggleEntity): Long
+
+    @Query("UPDATE niggles SET active = :active, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setActive(id: Long, active: Boolean, updatedAt: Long)
+
+    @Query("DELETE FROM niggles WHERE id = :id")
+    suspend fun delete(id: Long)
+}

@@ -207,6 +207,18 @@ data class SupplementEntity(
     val sortOrder: Int,
 )
 
+/** A mobility niggle or injury the user is managing. severity: 1 niggle, 2 sore, 3 injury. */
+@Entity(tableName = "niggles")
+data class NiggleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val area: String,
+    val severity: Int,
+    val note: String = "",
+    val active: Boolean = true,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
 @Entity(tableName = "supplement_logs", primaryKeys = ["date", "supplementId"])
 data class SupplementLogEntity(
     val date: String,

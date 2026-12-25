@@ -101,6 +101,7 @@ private fun DoorwayTile(d: Doorway, modifier: Modifier, onClick: () -> Unit) {
 private fun doorways(): List<Doorway> = listOf(
     Doorway(QuickAction.TRAIN, "Train", "Today's session", Color(0xFF1D3A63), R.drawable.tile_train),
     Doorway(QuickAction.ADD_FOOD, "Fuel", "Log your plate", Color(0xFF7C3330), R.drawable.tile_fuel),
+    Doorway(QuickAction.MOBILITY, "Mobility", "Loosen & protect", Color(0xFF2F4F3A), R.drawable.tile_mobility, Module.MOBILITY),
     Doorway(QuickAction.SPEAK_MEAL, "Speak a meal", "Just say it", Color(0xFF2F5C44), R.drawable.tile_speak, Module.VOICE_MEAL),
     Doorway(QuickAction.WATER, "Hydration", "+250 ml", Color(0xFF2B4A6B), R.drawable.tile_hydrate, Module.HYDRATION),
     Doorway(QuickAction.BREATHE, "Steady me", "Three-minute breath", Color(0xFF17434B), R.drawable.tile_breathe, Module.BREATHE),
