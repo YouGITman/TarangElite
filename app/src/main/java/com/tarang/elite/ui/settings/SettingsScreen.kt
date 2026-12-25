@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -63,6 +64,7 @@ fun SettingsScreen(
     onOpenGuide: () -> Unit,
     onOpenTour: () -> Unit,
     onOpenCloud: () -> Unit,
+    onOpenSetup: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as TarangApp
     val repo = app.container.settings
@@ -92,6 +94,10 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { SectionLabel("You") }
+            item {
+                NavRow(Icons.Rounded.Tune, Emerald, "Your setup",
+                    "Switch app modules on or off. The app adapts to what you turn on.", onOpenSetup)
+            }
             item {
                 NavRow(Icons.Rounded.Person, MaterialTheme.colorScheme.primary, "Profile",
                     "Age, height, weight and goal. These drive your calorie and protein targets.", onOpenProfile)

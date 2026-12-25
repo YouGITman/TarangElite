@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import com.tarang.elite.ui.components.rememberFeedback
 import com.tarang.elite.ui.settings.SettingsScreen
+import com.tarang.elite.ui.setup.SetupScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -226,8 +227,10 @@ fun RootScaffold() {
                     onOpenGuide = { navController.navigate("guide") },
                     onOpenTour = { navController.navigate("intro") },
                     onOpenCloud = { navController.navigate("cloud") },
+                    onOpenSetup = { navController.navigate("setup") },
                 )
             }
+            composable("setup") { SetupScreen(onBack = { navController.popBackStack() }) }
             composable("cloud") { CloudScreen(onBack = { navController.popBackStack() }) }
             composable("whatsNew") { WhatsNewScreen(onBack = { navController.popBackStack() }) }
             composable("guide") {

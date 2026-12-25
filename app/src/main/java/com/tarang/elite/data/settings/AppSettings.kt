@@ -22,8 +22,11 @@ data class AppSettings(
     val outdoorFactors: Set<WeatherFactor> = WeatherFactor.entries.toSet(),
     val outdoorComfort: Comfort = Comfort.MILD,
     val outdoorSessionHours: Int = 1,
+    /** Keys of the modules the user has switched on (see [Module]). */
+    val enabledModules: Set<String> = Module.defaults(),
 ) {
     val outdoorPrefs: OutdoorPrefs get() = OutdoorPrefs(outdoorFactors, outdoorComfort, outdoorSessionHours)
+    fun isOn(module: Module): Boolean = module.key in enabledModules
 }
 
 /** App-wide preferences. Local only, like the profile. */
@@ -45,8 +48,14 @@ class SettingsRepository(context: Context) {
             .putString("outdoorFactors", next.outdoorFactors.joinToString(",") { it.name })
             .putString("outdoorComfort", next.outdoorComfort.name)
             .putInt("outdoorSessionHours", next.outdoorSessionHours)
+            .putString("enabledModules", next.enabledModules.joinToString(","))
             .apply()
         _settings.value = next
+    }
+
+    /** Turn a single module on or off. */
+    fun setModule(module: Module, on: Boolean) = update { s ->
+        s.copy(enabledModules = if (on) s.enabledModules + module.key else s.enabledModules - module.key)
     }
 
     private fun read() = AppSettings(
@@ -63,5 +72,8 @@ class SettingsRepository(context: Context) {
         outdoorComfort = prefs.getString("outdoorComfort", null)
             ?.let { n -> Comfort.entries.firstOrNull { it.name == n } } ?: Comfort.MILD,
         outdoorSessionHours = prefs.getInt("outdoorSessionHours", 1),
+        enabledModules = prefs.getString("enabledModules", null)
+            ?.split(",")?.filter { it.isNotBlank() }?.toSet()
+            ?: Module.defaults(),
     )
 }
