@@ -89,6 +89,18 @@ import com.tarang.elite.ui.theme.Cyan
 import com.tarang.elite.ui.theme.Emerald
 import com.tarang.elite.ui.theme.Rose
 import com.tarang.elite.ui.theme.Violet
+import com.tarang.elite.ui.theme.Fern
+import com.tarang.elite.ui.theme.Gold
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -142,6 +154,7 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state, onOpenReminders, onOpenSettings) }
+        item { GearSection(state) }
         item { QuickTilesGrid() }
         if (state.loaded && !state.profile.isComplete) {
             item {
@@ -807,6 +820,144 @@ private fun FireCard(message: String) {
             Text("TODAY'S FIRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
             Text(message, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/* ---------- Day gears (readiness → Restore / Sustain / Push) ---------- */
+
+private enum class Gear(val label: String, val sub: String) {
+    RESTORE("Restore", "Recover"),
+    SUSTAIN("Sustain", "Hold steady"),
+    PUSH("Push", "Go hard"),
+}
+
+private fun suggestGear(score: Int?): Gear = when {
+    score == null -> Gear.SUSTAIN
+    score >= 70 -> Gear.PUSH
+    score >= 55 -> Gear.SUSTAIN
+    else -> Gear.RESTORE
+}
+
+private fun gearAccent(g: Gear): Color = when (g) {
+    Gear.RESTORE -> Violet
+    Gear.SUSTAIN -> Fern
+    Gear.PUSH -> Gold
+}
+
+private fun companionLine(g: Gear, advice: String?): String = when (g) {
+    Gear.PUSH -> "Strong readiness today — a day to push. " + (advice ?: "Attack the session, and fuel to match.")
+    Gear.SUSTAIN -> "Steady numbers. Hold your rhythm — a solid session, nothing heroic. Showing up is the win."
+    Gear.RESTORE -> "Carrying some load today. Protect yourself — gentle movement, a long breath, an early night."
+}
+
+@Composable
+private fun GearSection(state: TodayUiState) {
+    val suggested = suggestGear(state.recovery?.score)
+    var override by rememberSaveable { mutableStateOf<String?>(null) }
+    val gear = override?.let { runCatching { Gear.valueOf(it) }.getOrNull() } ?: suggested
+    val accent = gearAccent(gear)
+    val onAccent = Color(0xFF11203B)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            "What kind of day is it?",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Gear.entries.forEach { g ->
+                val selected = g == gear
+                val a = gearAccent(g)
+                Surface(
+                    onClick = { override = g.name },
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (selected) a else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(
+                        Modifier.padding(vertical = 14.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        GearGlyph(g, tint = if (selected) onAccent else MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            g.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) onAccent else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            g.sub,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) onAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = accent.copy(alpha = 0.12f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        "YOUR COMPANION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        letterSpacing = 1.5.sp,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        companionLine(gear, state.recovery?.advice),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GearGlyph(g: Gear, tint: Color) {
+    Canvas(Modifier.size(26.dp)) {
+        val w = size.width; val h = size.height
+        val sw = 2.2.dp.toPx()
+        when (g) {
+            Gear.RESTORE -> {
+                val inset = sw
+                drawArc(
+                    color = tint,
+                    startAngle = 58f,
+                    sweepAngle = 244f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(w - 2 * inset, h - 2 * inset),
+                    style = Stroke(width = sw, cap = StrokeCap.Round),
+                )
+            }
+            Gear.SUSTAIN -> {
+                val r = w * 0.40f
+                drawCircle(color = tint, radius = r, center = Offset(w / 2, h / 2), style = Stroke(width = sw))
+                drawLine(tint, Offset(w / 2 - r * 0.6f, h / 2), Offset(w / 2 + r * 0.6f, h / 2), sw, StrokeCap.Round)
+            }
+            Gear.PUSH -> {
+                val cx = w / 2
+                drawLine(tint, Offset(w * 0.28f, h * 0.50f), Offset(cx, h * 0.30f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(cx, h * 0.30f), Offset(w * 0.72f, h * 0.50f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.28f, h * 0.68f), Offset(cx, h * 0.48f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(cx, h * 0.48f), Offset(w * 0.72f, h * 0.68f), sw, StrokeCap.Round)
+            }
         }
     }
 }
