@@ -158,3 +158,52 @@ fun MindOrb() {
         )
     }
 }
+
+/** Gear-dependent painted hero for Today: the scene changes with the day's gear. */
+@Composable
+fun GearHero(gear: String) {
+    when (gear) {
+        "push" -> HeroBand("Push day", "One session, full tilt") {
+            val w = size.width; val h = size.height
+            drawRect(Brush.verticalGradient(listOf(Color(0xFFE6B24C), Color(0xFFCE9A3B))))
+            drawCircle(Color(0xFFF3D692), h * 0.5f, Offset(w * 0.78f, h * 0.4f))
+            val kx = w * 0.74f; val ky = h * 0.45f; val u = h * 0.14f
+            val kite = Path().apply {
+                moveTo(kx, ky - u); lineTo(kx + u * 0.8f, ky); lineTo(kx, ky + u); lineTo(kx - u * 0.8f, ky); close()
+            }
+            drawPath(kite, Color(0xFF2B4A74))
+            drawLine(Color(0xFF30507C), Offset(kx, ky + u), Offset(kx - u * 1.4f, ky + u * 3f), 2f)
+            val g = Path().apply {
+                moveTo(0f, h * 0.82f); quadraticBezierTo(w * 0.5f, h * 0.72f, w, h * 0.84f)
+                lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(g, Color(0xFFBE8A32))
+        }
+        "sustain" -> HeroBand("Sustain", "Hold your rhythm") {
+            val w = size.width; val h = size.height
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF8CAC80), Color(0xFF6E8C5A))))
+            drawCircle(Color(0xFFE7D79A), h * 0.3f, Offset(w * 0.8f, h * 0.3f))
+            val p = Path().apply {
+                moveTo(w * 0.1f, h * 0.2f); cubicTo(w * 0.3f, h * 0.5f, w * 0.1f, h * 0.7f, w * 0.4f, h * 0.95f)
+            }
+            drawPath(p, Color(0x889DC3D6), style = Stroke(width = 10f, cap = StrokeCap.Round))
+            drawCircle(Color(0xFFD4A547), 5f, Offset(w * 0.15f, h * 0.3f))
+            drawCircle(Color(0xFFD4A547), 5f, Offset(w * 0.22f, h * 0.62f))
+            drawCircle(Color(0xFFD4A547), 5f, Offset(w * 0.4f, h * 0.9f))
+        }
+        else -> HeroBand("Restore", "Let today be gentle") {
+            val w = size.width; val h = size.height
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF33356B), Color(0xFF1E2047))))
+            drawCircle(Color(0xFFE7E0C4), h * 0.22f, Offset(w * 0.76f, h * 0.34f))
+            drawCircle(Color(0xFF2A2B57), h * 0.19f, Offset(w * 0.71f, h * 0.30f))
+            drawCircle(Color(0xFFEDE6D8), 2f, Offset(w * 0.2f, h * 0.25f))
+            drawCircle(Color(0xFFEDE6D8), 1.6f, Offset(w * 0.4f, h * 0.18f))
+            drawCircle(Color(0xFFEDE6D8), 1.6f, Offset(w * 0.55f, h * 0.3f))
+            val wtr = Path().apply {
+                moveTo(0f, h * 0.78f); quadraticBezierTo(w * 0.5f, h * 0.72f, w, h * 0.8f)
+                lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(wtr, Color(0xFF1E2047))
+        }
+    }
+}

@@ -148,15 +148,20 @@ fun TodayScreen(
         )
     }
 
+    val suggestedGear = suggestGear(state.recovery?.score)
+    var gearOverride by rememberSaveable { mutableStateOf<String?>(null) }
+    val gear = gearOverride?.let { runCatching { Gear.valueOf(it) }.getOrNull() } ?: suggestedGear
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state, onOpenReminders, onOpenSettings) }
-        item { GearSection(state) }
+        item { GearSection(state, gear) { gearOverride = it.name } }
+        item { com.tarang.elite.ui.components.GearHero(gear.name.lowercase()) }
         item { DayArc(state) }
-        item { QuickTilesGrid() }
+        item { com.tarang.elite.ui.components.DoorwayTilesGrid() }
         if (state.loaded && !state.profile.isComplete) {
             item {
                 Surface(
@@ -853,10 +858,7 @@ private fun companionLine(g: Gear, advice: String?): String = when (g) {
 }
 
 @Composable
-private fun GearSection(state: TodayUiState) {
-    val suggested = suggestGear(state.recovery?.score)
-    var override by rememberSaveable { mutableStateOf<String?>(null) }
-    val gear = override?.let { runCatching { Gear.valueOf(it) }.getOrNull() } ?: suggested
+private fun GearSection(state: TodayUiState, gear: Gear, onSelect: (Gear) -> Unit) {
     val accent = gearAccent(gear)
     val onAccent = Color(0xFF11203B)
 
@@ -871,7 +873,7 @@ private fun GearSection(state: TodayUiState) {
                 val selected = g == gear
                 val a = gearAccent(g)
                 Surface(
-                    onClick = { override = g.name },
+                    onClick = { onSelect(g) },
                     shape = MaterialTheme.shapes.medium,
                     color = if (selected) a else MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.weight(1f),
