@@ -155,6 +155,7 @@ fun TodayScreen(
     ) {
         item { Header(state, onOpenReminders, onOpenSettings) }
         item { GearSection(state) }
+        item { DayArc(state) }
         item { QuickTilesGrid() }
         if (state.loaded && !state.profile.isComplete) {
             item {
@@ -957,6 +958,52 @@ private fun GearGlyph(g: Gear, tint: Color) {
                 drawLine(tint, Offset(cx, h * 0.30f), Offset(w * 0.72f, h * 0.50f), sw, StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.28f, h * 0.68f), Offset(cx, h * 0.48f), sw, StrokeCap.Round)
                 drawLine(tint, Offset(cx, h * 0.48f), Offset(w * 0.72f, h * 0.68f), sw, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/* ---------- Day arc: progress through the day ---------- */
+
+@Composable
+private fun DayArc(state: TodayUiState) {
+    data class Step(val label: String, val done: Boolean)
+    val steps = listOf(
+        Step("Check-in", state.checkIn != null),
+        Step("Move", state.streak.workoutDoneToday || state.garminToday.isNotEmpty()),
+        Step("Hydrate", state.waterTarget.ml > 0 && state.waterMl >= state.waterTarget.ml),
+        Step("Breathe", state.meditation?.morning == true || state.meditation?.evening == true),
+        Step("Wind-down", state.meditation?.evening == true),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Today's rhythm",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            steps.forEach { s ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (s.done) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                    )
+                    Text(
+                        s.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (s.done) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
