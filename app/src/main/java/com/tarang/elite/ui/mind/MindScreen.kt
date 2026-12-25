@@ -86,6 +86,7 @@ fun MindScreen(onOpenBreathing: () -> Unit) {
                 "You've trained hard today and the mind's still busy. A slow body scan tonight would settle it — I'll keep the pace gentle."
             )
         }
+        item { com.tarang.elite.ui.components.MindOrb() }
 
         // Breathing hero
         item {

@@ -160,6 +160,7 @@ fun TrainScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { ScreenHeader("Train", subtitle = "Your week · tap a day to change it") }
+        item { com.tarang.elite.ui.components.TrainHero() }
         item {
             com.tarang.elite.ui.components.CompanionCard(
                 "Match the session to today's gear. Your right shoulder's still easing, so I've kept the overhead work light and added mobility after — flag it if it bites."
