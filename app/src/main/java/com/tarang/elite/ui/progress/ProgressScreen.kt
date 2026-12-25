@@ -30,6 +30,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.tarang.elite.ui.theme.Fern
+import com.tarang.elite.ui.theme.Gold
+import com.tarang.elite.ui.theme.Clay
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -144,6 +159,8 @@ fun ProgressScreen() {
                 "Three strong weeks of recomposition — you're trending ahead of your 12-week goal. Protect the fourth session each week and it keeps climbing."
             )
         }
+
+        item { ElevationCard(state) }
 
         item {
             BodyCompositionCard(
@@ -457,3 +474,124 @@ private fun BodyMetricDialog(
 }
 
 /* ---------------------------------------------------------------------- */
+
+/* ---------- Elevation: six pillars, one figure ---------- */
+
+private fun pctOf(v: Double, max: Double): Int = (v / max * 100.0).coerceIn(0.0, 100.0).toInt()
+
+private fun pillarScores(state: ProgressUiState): List<Pair<String, Int>> {
+    val days = state.healthDays
+    val steps = days.mapNotNull { it.steps }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+    val sleep = days.mapNotNull { it.sleepMinutes }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+    val mood = state.checkIns.map { it.mood }.takeIf { it.isNotEmpty() }?.average() ?: 3.0
+    val energy = state.checkIns.map { it.energy }.takeIf { it.isNotEmpty() }?.average() ?: 5.0
+    val stress = state.checkIns.map { it.stress }.takeIf { it.isNotEmpty() }?.average() ?: 5.0
+    val train = pctOf(state.trainingLog.size.toDouble(), 12.0)
+    val move = pctOf(steps, 11000.0)
+    val sleepS = pctOf(sleep, 450.0)
+    val mind = pctOf(mood - 1.0, 4.0)
+    val recover = pctOf((energy + (10.0 - stress)) / 2.0, 10.0)
+    // Fuel isn't tracked on Progress yet — a conservative stand-in from the measured pillars.
+    val fuel = listOf(move, sleepS, train).average().toInt()
+    return listOf(
+        "Train" to train, "Fuel" to fuel, "Mind" to mind,
+        "Recover" to recover, "Sleep" to sleepS, "Move" to move,
+    )
+}
+
+private fun bandColor(v: Int): Color = when {
+    v >= 80 -> Fern
+    v >= 65 -> Gold
+    else -> Clay
+}
+
+@Composable
+private fun ElevationCard(state: ProgressUiState) {
+    val pillars = pillarScores(state)
+    val elevation = if (pillars.isNotEmpty()) pillars.map { it.second }.average().toInt() else 0
+    SectionCard(title = "Everything, elevated", icon = Icons.Rounded.Insights) {
+        Text(
+            "Six pillars, one you — where you're strong, and where to lean in.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val maxR = (size.minDimension / 2f) * 0.84f
+                val minR = maxR * 0.16f
+                val n = pillars.size
+                for (i in 0 until n) {
+                    val ang = Math.toRadians(-90.0 + i * 360.0 / n)
+                    drawLine(
+                        Color.White.copy(alpha = 0.10f),
+                        Offset(cx, cy),
+                        Offset(cx + (maxR * cos(ang)).toFloat(), cy + (maxR * sin(ang)).toFloat()),
+                        1.5f,
+                    )
+                }
+                val pts = pillars.mapIndexed { i, p ->
+                    val ang = Math.toRadians(-90.0 + i * 360.0 / n)
+                    val r = minR + (p.second / 100f) * (maxR - minR)
+                    Offset(cx + (r * cos(ang)).toFloat(), cy + (r * sin(ang)).toFloat())
+                }
+                val path = Path()
+                pts.forEachIndexed { i, o -> if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+                path.close()
+                drawPath(path, Gold.copy(alpha = 0.20f))
+                drawPath(path, Gold, style = Stroke(width = 2.dp.toPx()))
+                pts.forEachIndexed { i, o -> drawCircle(bandColor(pillars[i].second), 3.5.dp.toPx(), o) }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "$elevation",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    "ELEVATION",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 1.5.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        pillars.sortedByDescending { it.second }.forEach { (label, v) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 4.dp),
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.width(72.dp),
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(7.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(v / 100f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(bandColor(v)),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "$v",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
