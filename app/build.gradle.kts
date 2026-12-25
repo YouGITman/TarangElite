@@ -32,6 +32,10 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
+            // Redesign branch only: installs side-by-side with the 4.11 app as a
+            // separate package, so the live app is never overwritten during the rebuild.
+            applicationIdSuffix = ".redesign"
+            versionNameSuffix = "-redesign"
         }
         debug {
             signingConfig = signingConfigs.getByName("release")
