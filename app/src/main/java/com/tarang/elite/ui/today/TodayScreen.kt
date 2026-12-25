@@ -93,6 +93,9 @@ import com.tarang.elite.ui.theme.Fern
 import com.tarang.elite.ui.theme.Gold
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -874,27 +877,49 @@ private fun GearSection(state: TodayUiState, gear: Gear, onSelect: (Gear) -> Uni
                 val a = gearAccent(g)
                 Surface(
                     onClick = { onSelect(g) },
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (selected) a else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Transparent,
+                    shadowElevation = if (selected) 8.dp else 0.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) a else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    ),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Column(
-                        Modifier.padding(vertical = 14.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    Box(
+                        Modifier
+                            .background(
+                                if (selected) {
+                                    Brush.verticalGradient(listOf(a, a.copy(alpha = 0.82f)))
+                                } else {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            MaterialTheme.colorScheme.surface,
+                                        ),
+                                    )
+                                },
+                            )
+                            .padding(vertical = 16.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        GearGlyph(g, tint = if (selected) onAccent else MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            g.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) onAccent else MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            g.sub,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) onAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            GearGlyph(g, tint = if (selected) onAccent else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                g.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) onAccent else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                g.sub,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) onAccent.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
