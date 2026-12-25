@@ -404,12 +404,13 @@ private fun RecoveryCard(state: TodayUiState, onCheckIn: () -> Unit, onOpenMetri
                         onClick = {
                             if (c.name != "How you feel") onOpenMetric(if (c.name == "Sleep") Metric.SLEEP else Metric.HEART)
                         },
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
                         modifier = Modifier.weight(1f),
                     ) {
                         Column(
-                            Modifier.padding(vertical = 8.dp),
+                            Modifier.padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text("${c.score}", style = MaterialTheme.typography.titleSmall, color = scoreColor(c.score / 100f))
